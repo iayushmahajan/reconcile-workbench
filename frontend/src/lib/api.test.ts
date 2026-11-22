@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { api, API_BASE_URL } from "./api";
+import { api, apiResponse, apiMessage, ApiError, ApiResponseError, ApiTransportError, API_BASE_URL } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -68,10 +68,60 @@ it("uses the status fallback for non-JSON errors and non-422 structured bodies",
   await expect(api("/api/v1/uploads")).rejects.toThrow(/^Request failed \(500\)\.$/);
 });
 
-it("propagates network failures unchanged", async () => {
+it("tags a fetch rejection as transport failure and preserves its cause for diagnostics", async () => {
   const failure = new TypeError("Failed to fetch");
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(failure));
-  await expect(api("/api/v1/jobs")).rejects.toBe(failure);
+  const result = api("/api/v1/jobs");
+  await expect(result).rejects.toBeInstanceOf(ApiTransportError);
+  await expect(result).rejects.toMatchObject({cause: failure});
+  expect(apiMessage(await result.catch(error => error))).toBe("The backend could not be reached. No new result was confirmed.");
+});
+
+it("does not classify a TypeError outside fetch as a transport failure or expose its diagnostic text", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(undefined));
+  const error = await api("/api/v1/jobs").catch(error => error);
+  expect(error).toBeInstanceOf(TypeError); expect(error).not.toBeInstanceOf(ApiTransportError);
+  expect(apiMessage(error)).toBe("An unexpected application error occurred. No new result was confirmed.");
+  expect(apiMessage(new TypeError("internal map failure at private/path"))).not.toMatch(/backend could not be reached|private\/path|map failure/);
+});
+
+it.each(["<html>private upstream diagnostic</html>", "", "{broken"])("classifies unreadable success bodies without exposing their content", async body => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body)));
+  const error = await api("/api/v1/jobs").catch(error => error);
+  expect(error).toBeInstanceOf(ApiResponseError); expect(error).not.toBeInstanceOf(ApiTransportError); expect(error).not.toBeInstanceOf(ApiError);
+  expect(apiMessage(error)).toBe("The backend returned an unreadable response. No new result was confirmed.");
+});
+
+it("keeps a response-body read failure distinct from an initial fetch failure", async () => {
+  const response = new Response("{}");
+  const cause = new TypeError("body stream terminated"); response.json = async () => {throw cause;};
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  const error = await api("/api/v1/jobs").catch(error => error);
+  expect(error).toBeInstanceOf(ApiResponseError);
+  if (!(error instanceof ApiResponseError)) throw error;
+  expect(error.cause).toBe(cause); expect(apiMessage(error)).not.toContain("backend could not be reached");
+});
+
+it.each([200, 422])("preserves cancellation during HTTP %i response-body reading", async status => {
+  const response = new Response("{}", {status}); const canceled = new DOMException("canceled", "AbortError");
+  response.json = async () => {throw canceled;}; vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  await expect(api("/api/v1/jobs")).rejects.toBe(canceled);
+  expect(apiMessage(canceled)).toBe("The request was canceled. No new result was confirmed.");
+});
+
+it("preserves fetch cancellation including a nonstandard caller-provided abort reason", async () => {
+  const controller = new AbortController(); const reason = new TypeError("caller stopped"); controller.abort(reason);
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(reason));
+  await expect(apiResponse("/api/v1/jobs", {signal: controller.signal})).rejects.toBe(reason);
+});
+
+it("retains HTTP status and field messages instead of reclassifying a response as transport", async () => {
+  errorResponse([{loc: ["body", "manual_value"], msg: "An explicit clock is required"}], 422);
+  const error = await api("/api/v1/jobs").catch(error => error);
+  expect(error).toBeInstanceOf(ApiError);
+  if (!(error instanceof ApiError)) throw error;
+  expect(error.status).toBe(422);
+  expect(apiMessage(error)).toBe("manual_value: An explicit clock is required");
 });
 
 it("preserves successful JSON responses and forwards request options", async () => {

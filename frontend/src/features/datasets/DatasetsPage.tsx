@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { api, ApiError } from "../../lib/api";
+import { api, ApiError, apiMessage as failure } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { type AcceptedUpload, FLIGHT_FIELDS, type FlightsJob, type LocalPreview, type ObservationPage, PAGE_SIZE, POLL_INTERVAL, MAX_POLLS, localPreview, validJobId } from "./flights";
@@ -8,7 +8,6 @@ import { type AcceptedUpload, FLIGHT_FIELDS, type FlightsJob, type LocalPreview,
 function RawCell({ value }: { value: string }) {
   return value === "" ? <span className="text-muted-foreground" aria-label="Empty string">∅</span> : <span className="raw-value">{value}</span>;
 }
-function failure(error: unknown) { return error instanceof TypeError ? "The backend could not be reached. Check its connection and try again." : error instanceof Error ? error.message : "The request could not be completed."; }
 
 function DatasetJob({ id, recordsOnly = false }: { id: number; recordsOnly?: boolean }) {
   const [job, setJob] = useState<FlightsJob | null>(null);

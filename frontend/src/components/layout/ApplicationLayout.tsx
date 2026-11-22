@@ -2,10 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Button } from "../ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../ui/dialog";
+import { protectExportRecovery } from "../../features/history/exportRecovery";
 
 const destinations = [["/", "Home"], ["/datasets", "Datasets"], ["/investigate", "Investigate"], ["/history", "History"]] as const;
 
 export function ApplicationLayout() {
+  useEffect(() => {
+    window.addEventListener("beforeunload", protectExportRecovery);
+    return () => window.removeEventListener("beforeunload", protectExportRecovery);
+  }, []);
   const location = useLocation();
   const home = location.pathname === "/";
   const legacy = location.pathname.startsWith("/legacy/");

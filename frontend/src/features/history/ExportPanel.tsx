@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { base, message, request } from "../investigate/contracts";
 import { type ExportPage, type ExportRequest, type ReviewedExport, type Snapshot, artifactBlob, artifacts, hash, validExport } from "./contracts";
+import { clearExportRequest, readExportRequest, retainExportRequest } from "./exportRecovery";
 
 export function ExportPanel({job}: {job: number}) {
+  const [recovered] = useState(() => {
+    try {return {body: readExportRequest(job), error: ""};}
+    catch (reason) {return {body: null, error: message(reason)};}
+  });
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [list, setList] = useState<ExportPage | null>(null);
   const [page, setPage] = useState(1);
@@ -16,13 +21,27 @@ export function ExportPanel({job}: {job: number}) {
   const [notice, setNotice] = useState("");
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [uncertain, setUncertain] = useState(false);
-  const pending = useRef<ExportRequest | null>(null);
+  const [uncertain, setUncertain] = useState(!!recovered.body);
+  const [recoveryError, setRecoveryError] = useState(recovered.error);
+  const pending = useRef<ExportRequest | null>(recovered.body);
   const controller = useRef(new AbortController());
   const [download, setDownload] = useState("");
   const [downloadError, setDownloadError] = useState("");
   const urls = useRef<string[]>([]);
   useEffect(() => {controller.current = new AbortController(); return () => {controller.current.abort(); urls.current.forEach(url => URL.revokeObjectURL(url));};}, []);
+  const resolveRequest = useCallback((body: ExportRequest) => {
+    try {clearExportRequest(job, body); setRecoveryError("");}
+    catch (reason) {setRecoveryError(message(reason));}
+    pending.current = null; setUncertain(false); setAck(false); setWriteError("");
+    setNotice("The server recorded a frozen export. Artifact availability is checked when downloading.");
+  }, [job]);
+  useEffect(() => {
+    const body = pending.current;
+    if (busy || !body || !list) return;
+    const receipt = list.exports.find(item => item.request_id === body.request_id && item.snapshot_digest === body.expected_snapshot_digest);
+    if (receipt) resolveRequest(body);
+    // An absent receipt on a paginated read does not establish failure.
+  }, [list, busy, resolveRequest]);
   useEffect(() => {
     const abort = new AbortController(); setLoading(true); setError(""); setSnapshotError(""); setSnapshot(null); setList(null);
     void (async () => {
@@ -38,21 +57,48 @@ export function ExportPanel({job}: {job: number}) {
     return () => abort.abort();
   }, [job, page, refresh]);
   const create = async () => {
-    if (busy || (!pending.current && (!snapshot || !ack))) return;
-    const body = pending.current ?? {expected_snapshot_digest: snapshot!.snapshot_digest, request_id: crypto.randomUUID()}; pending.current = body;
+    if (busy || recoveryError || (!pending.current && (!snapshot || !ack))) return;
+    let body: ExportRequest;
+    try {
+      const saved = readExportRequest(job);
+      if (saved && (!pending.current || saved.request_id !== pending.current.request_id || saved.expected_snapshot_digest !== pending.current.expected_snapshot_digest)) {
+        pending.current = saved; setUncertain(true); setWriteError("An unfinished export request was recovered. Use the exact retry; no new request was sent."); return;
+      }
+      body = pending.current ?? {expected_snapshot_digest: snapshot!.snapshot_digest, request_id: crypto.randomUUID()};
+      retainExportRequest(job, body); // Must complete before the first POST.
+    } catch (reason) {setRecoveryError(message(reason)); return;}
+    const retrying = uncertain;
+    pending.current = body;
     setBusy(true); setWriteError(""); setNotice("");
     try {
       const value = await request<ReviewedExport>(`${base(job)}/exports`, controller.current.signal, body);
       if (controller.current.signal.aborted) return;
       if (!validExport(value, job) || value.request_id !== body.request_id || value.snapshot_digest !== body.expected_snapshot_digest) throw new Error("Unexpected export receipt. Creation could not be confirmed.");
-      pending.current = null; setUncertain(false); setAck(false); setNotice("The server recorded a frozen export. Artifact availability is checked when downloading."); setPage(1); setRefresh(v => v + 1);
+      resolveRequest(body); setPage(1); setRefresh(v => v + 1);
     } catch (reason) {
       if (controller.current.signal.aborted) return;
-      const ambiguous = !(reason instanceof ApiError) || reason.status >= 500;
+      // A rejection of a later retry cannot disprove an earlier uncertain commit.
+      const ambiguous = retrying || !(reason instanceof ApiError) || reason.status >= 500;
       setUncertain(ambiguous); setWriteError(message(reason) + (ambiguous ? " The outcome is uncertain. Retry retains the exact request ID and snapshot." : ""));
-      if (!ambiguous) pending.current = null;
-      if (reason instanceof ApiError && reason.status === 409) {setAck(false); setRefresh(v => v + 1); setWriteError(message(reason) + " Refreshing the snapshot. Inspect it and acknowledge again; nothing was automatically resubmitted.");}
+      if (!ambiguous) {
+        try {clearExportRequest(job, body);}
+        catch (failure) {setRecoveryError(message(failure));}
+        pending.current = null; setAck(false);
+      }
+      if (reason instanceof ApiError && reason.status === 409) {
+        setAck(false); setRefresh(v => v + 1);
+        if (!ambiguous) setWriteError(message(reason) + " Refreshing the snapshot. Inspect it and acknowledge again; nothing was automatically resubmitted.");
+      }
     } finally {if (!controller.current.signal.aborted) setBusy(false);}
+  };
+  const refreshState = () => {
+    try {
+      const saved = readExportRequest(job);
+      if (saved) {pending.current = saved; setUncertain(true);}
+      else if (pending.current) retainExportRequest(job, pending.current);
+      setRecoveryError("");
+    } catch (reason) {setRecoveryError(message(reason));}
+    setAck(false); setRefresh(v => v + 1);
   };
   const save = async (item: ReviewedExport, key: typeof artifacts[number]) => {
     if (download) return; setDownload(`${item.id}:${key}`); setDownloadError("");
@@ -72,8 +118,10 @@ export function ExportPanel({job}: {job: number}) {
     {loading && <p role="status" className="mt-4">Loading frozen export history and the current snapshot…</p>}
     {snapshotError && <p role="alert" className="notice-error mt-4">Snapshot: {snapshotError}</p>}
     {snapshot && <div className="mt-4"><p className="text-sm">Current snapshot: {snapshot.field_count} fields · {snapshot.ungroupable_observation_count} ungroupable observations</p><details className="mt-2 text-xs"><summary>Inspect current snapshot identity</summary><p className="break-all mt-2 font-mono">{snapshot.snapshot_digest}</p></details></div>}
-    <label className="mt-5 flex items-start gap-3 text-sm"><input className="mt-1 size-4 shrink-0" type="checkbox" disabled={busy || uncertain || !snapshot} checked={ack} onChange={event => setAck(event.target.checked)} /><span>I understand that unapproved fields stay empty and this creates a new frozen snapshot.</span></label>
-    <div className="mt-4 flex flex-wrap gap-3"><Button variant="accent" disabled={busy || (!uncertain && (!ack || !snapshot || loading))} onClick={() => void create()}>{busy ? "Creating frozen export…" : uncertain ? "Retry exact export request" : "Create frozen export"}</Button><Button variant="outline" disabled={loading || busy} onClick={() => {setAck(false);setRefresh(v => v + 1);}}>Refresh export state</Button></div>
+    {(busy || uncertain) && <div className="mt-4 text-sm"><p role="status">An unconfirmed export request is retained for this import. You can navigate away and return to this import in History. Returning does not resubmit it. Retry uses the original request ID and snapshot.</p><details className="mt-2"><summary>Inspect retained export request</summary><dl className="evidence-references mt-2"><dt>Request ID</dt><dd>{pending.current?.request_id}</dd><dt>Expected snapshot</dt><dd>{pending.current?.expected_snapshot_digest}</dd></dl><p className="mt-2">Recovery uses this tab's session storage. Reload can recover it while that storage remains available; closing the tab or clearing browser data may lose it. Keep these details if recovery is needed elsewhere.</p></details></div>}
+    {recoveryError && <p role="alert" className="notice-error mt-4">{recoveryError}</p>}
+    <label className="mt-5 flex items-start gap-3 text-sm"><input className="mt-1 size-4 shrink-0" type="checkbox" disabled={busy || uncertain || !!recoveryError || !snapshot} checked={ack} onChange={event => setAck(event.target.checked)} /><span>I understand that unapproved fields stay empty and this creates a new frozen snapshot.</span></label>
+    <div className="mt-4 flex flex-wrap gap-3"><Button variant="accent" disabled={busy || !!recoveryError || (!uncertain && (!ack || !snapshot || loading))} onClick={() => void create()}>{busy ? "Creating frozen export…" : uncertain ? "Retry exact export request" : "Create frozen export"}</Button><Button variant="outline" disabled={loading || busy} onClick={refreshState}>Refresh export state</Button></div>
     {writeError && <p role="alert" className="notice-error mt-4">{writeError}</p>}{notice && <p role="status" className="mt-4 text-sm">{notice}</p>}
     {error && <p role="alert" className="notice-error mt-4">Export history: {error}</p>}{downloadError && <p role="alert" className="notice-error mt-4">{downloadError}</p>}
     {list && <><p className="mt-6 text-sm">{list.total} frozen exports · Page {page}</p>{!list.exports.length && <p className="mt-3 text-sm text-muted-foreground">No frozen exports on this page. Creating one requires your explicit action above.</p>}

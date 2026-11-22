@@ -83,6 +83,7 @@ async function isolate(context, synthetic) {
               const body = route.request().postDataJSON();
               assert.equal(body.expected_evidence_digest, e.evidence_digest);
               assert.equal(body.expected_revision, fixtureDecision?.revision ?? 0);
+              if (body.manual_value === "9:22") return route.fulfill({status: 422, json: {detail: "Manual replacement requires an explicit supported clock under normalization v1."}});
               const c = e.candidates.find(c => c.candidate_id === body.candidate_id) ?? e.candidates[0];
               fixtureDecision = {id: `synthetic-decision-${fixtureEvents.length + 1}`, ...body, job_id: 7, discrepancy_id: e.discrepancy_id, evidence_digest: e.evidence_digest, flight: e.flight, field: e.field,
                 revision: fixtureEvents.length + 1, candidate_id: body.manual_value ? null : body.candidate_id ?? null, investigation_id: body.investigation_id ?? null, manual_value: body.manual_value ?? null, created_at: "2026-01-01",
@@ -225,6 +226,11 @@ try {
   await expect(page).toHaveURL(new RegExp(`discrepancy=${investigationEvidence.discrepancy_id}`));
   await page.getByText("Record a review", {exact: true}).click();
   await expect(page.getByRole("button", {name: "Save review"})).toBeEnabled();
+  await page.getByRole("button", {name: "Save review"}).click();
+  await expect(page.getByLabel("Reviewer name or label", {exact: true})).toBeFocused();
+  await expect(page.getByLabel("Reviewer name or label", {exact: true})).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel("Reviewer name or label", {exact: true})).toHaveAccessibleDescription(/Local attribution.*Enter a reviewer name/);
+  assert.equal(fixtureEvents.length, 0, "Missing reviewer cannot submit a decision");
   await page.getByRole("button", {name: "Close details"}).click();
   await page.getByRole("button", {name: /View source records/}).click();
   await expect(page.getByRole("region", {name: "Source evidence table"})).toBeVisible();
@@ -273,9 +279,30 @@ try {
   await page.getByRole("button", {name: "Record a review", exact: true}).click();
   await page.getByLabel("Review action").selectOption("override");
   await page.getByLabel("Replacement origin").selectOption("manual");
-  await page.getByLabel("Manual clock", {exact: true}).fill("2:40 p.m.");
+  const manualClock = page.getByLabel("Manual clock", {exact: true});
+  await manualClock.fill("9:22");
   await page.getByLabel(/Reviewer name or label/).fill("Synthetic local reviewer");
+  await page.getByRole("button", {name: "Save review"}).click();
+  await expect(page.getByLabel(/Rationale/)).toBeFocused();
+  await expect(page.getByLabel(/Rationale/)).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByLabel(/Rationale/)).toHaveAccessibleDescription("Explain your value selection or rejection.");
+  assert.equal(fixtureEvents.length, 0, "Missing required rationale cannot submit a decision");
   await page.getByLabel(/Rationale/).fill("Synthetic human assertion for browser verification.");
+  await expect(page.getByLabel(/Rationale/)).toHaveAttribute("aria-invalid", "false");
+  await manualClock.focus(); await page.keyboard.press("Enter");
+  await expect(page.getByText("Manual replacement requires an explicit supported clock under normalization v1.")).toBeVisible();
+  await expect(manualClock).toBeFocused(); await expect(manualClock).toHaveAttribute("aria-invalid", "true");
+  await expect(manualClock).toHaveAccessibleDescription(/A human assertion.*Manual replacement requires/);
+  const descriptions = (await manualClock.getAttribute("aria-describedby")).split(" ");
+  assert.equal(descriptions.length, 2);
+  assert(await manualClock.evaluate((input, ids) => ids.every(id => input.ownerDocument.getElementById(id)), descriptions));
+  await page.screenshot({path: join(output, "320-review-validation-accessibility.png"), animations: "disabled"});
+  assert.equal(fixtureEvents.length, 0, "Rejected manual clock cannot publish a decision");
+  await manualClock.fill("2:40 p.m."); await expect(manualClock).toHaveAttribute("aria-invalid", "false");
+  assert.equal(await manualClock.getAttribute("aria-describedby"), descriptions[0]);
+  await expect(page.getByLabel(/Reviewer name or label/)).toHaveValue("Synthetic local reviewer");
+  await expect(page.getByLabel(/Rationale/)).toHaveValue("Synthetic human assertion for browser verification.");
+  checked.push({reviewValidationAccessibility: true, fieldFocus: true, descriptionsPreserved: true, keyboardSubmit: true});
   await page.getByRole("button", {name: "Save review"}).click();
   await expect(page.getByText(/Review saved/)).toBeVisible();
   await page.getByRole("button", {name: "Close details"}).click();

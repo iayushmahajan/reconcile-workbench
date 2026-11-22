@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import {CaseDetailWindow, type CaseDetailActions} from "./CaseDetailWindow";
 import { type Action, type Decision, type Evidence, type History, type Investigation, type LatestAI, type Review, type ReviewRequest, base, currentProposal, message, readable, request } from "./contracts";
+
+type ReviewField = "manual" | "candidate" | "reviewer" | "rationale";
+type FieldErrors = Partial<Record<ReviewField, string>>;
 
 export function ReviewPanel({ evidence, ai, review, history, errors, ready, refresh, setAI, setHistory, onDraftChange, detail, openDetail, returnFocus }: {
   evidence: Evidence; ai: LatestAI | null; review: Review | null; history: History | null; errors: string[]; ready: boolean;
@@ -25,6 +28,16 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
   const [reviewer, setReviewer] = useState("");
   const [busy, setBusy] = useState(false);
   const [reviewError, setReviewError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const focusError = useRef(false);
+  const errorId = (field: ReviewField) => `${formId}-${field}-error`;
+  const describedBy = (field: ReviewField, guidance?: string) => [guidance, fieldErrors[field] ? errorId(field) : null].filter(Boolean).join(" ") || undefined;
+  const clearFieldError = (...fields: ReviewField[]) => setFieldErrors(previous => {
+    const next = {...previous}; fields.forEach(field => delete next[field]); return next;
+  });
+  const fieldError = (field: ReviewField) => fieldErrors[field] && <p id={errorId(field)} role="alert" className="notice-error mt-2 text-sm">{fieldErrors[field]}</p>;
   const [notice, setNotice] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const pending = useRef<ReviewRequest | null>(null);
@@ -35,6 +48,11 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
   const eligible = evidence.candidates.length > 0 && (evidence.flags.confirmed_conflict || evidence.flags.has_ambiguous || evidence.flags.has_unsupported || evidence.flags.incomparable_supported_values);
   const freshReview = ready && review?.evidence_digest === evidence.evidence_digest;
   const locked = busy || uncertain;
+  useLayoutEffect(() => {
+    if (!focusError.current || locked || detail?.kind !== "review-form") return;
+    const control = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (control) {control.focus(); focusError.current = false;}
+  }, [fieldErrors, locked, detail?.kind]);
   const signature = JSON.stringify([action, override, candidate, manual, rationale, reviewer]);
   const saved = useRef(signature);
   useLayoutEffect(() => { onDraftChange(signature !== saved.current, locked || aiBusy || aiUncertain); }, [signature, locked, aiBusy, aiUncertain, onDraftChange]);
@@ -42,7 +60,7 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
   const discardDraft = () => {
     const values = JSON.parse(saved.current) as [Action, string, string, string, string, string];
     setAction(values[0]); setOverride(values[1]); setCandidate(values[2]); setManual(values[3]); setRationale(values[4]); setReviewer(values[5]);
-    setReviewError(""); setNotice(""); openDetail(null);
+    setReviewError(""); setFieldErrors({}); focusError.current = false; setNotice(""); openDetail(null);
   };
   // Bounded GET-only polling never incurs another provider request.
   useEffect(() => {
@@ -83,15 +101,21 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
     if (busy || !freshReview) return;
     let body = pending.current;
     if (!body) {
-      if (!reviewer.trim() || ((action === "override" || action === "reject") && !rationale.trim())) { setReviewError("Enter a reviewer name or label and explain any value selection or rejection."); return; }
+      const invalid: FieldErrors = {};
+      if (!reviewer.trim()) invalid.reviewer = "Enter a reviewer name or label.";
+      if ((action === "override" || action === "reject") && !rationale.trim()) invalid.rationale = "Explain your value selection or rejection.";
+      if (action === "override") {
+        if (override === "candidate" && !evidence.candidates.some(c => c.candidate_id === candidate)) invalid.candidate = "Select a current supported candidate.";
+        if (override !== "candidate" && !manual.trim()) invalid.manual = "Enter a manual clock.";
+      }
+      if (Object.keys(invalid).length) {focusError.current = true; setFieldErrors(invalid); setReviewError(""); return;}
       if ((action === "accept" || action === "reject") && !proposal) { setReviewError("A current validated AI proposal is required for this action."); return; }
-      if (action === "override" && (override === "candidate" ? !evidence.candidates.some(c => c.candidate_id === candidate) : !manual.trim())) { setReviewError("Select a current supported candidate or enter a manual clock."); return; }
       body = {action, expected_evidence_digest: evidence.evidence_digest, expected_revision: review!.revision, request_id: crypto.randomUUID(), reviewer_label: reviewer, rationale,
         ...(action === "accept" || action === "reject" ? {investigation_id: proposal!.id} : {}),
         ...(action === "override" ? override === "candidate" ? {candidate_id: candidate} : {manual_value: manual} : {})};
       pending.current = body;
     }
-    setBusy(true); setReviewError(""); setNotice("");
+    setBusy(true); setReviewError(""); setFieldErrors({}); setNotice("");
     try {
       const result = await request<Decision>(`${path}/review`, controller.current.signal, body);
       if (controller.current.signal.aborted) return;
@@ -104,6 +128,21 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
       const ambiguous = !(error instanceof ApiError) || error.status >= 500;
       setUncertain(ambiguous);
       setReviewError(message(error) + (ambiguous ? " The outcome is uncertain. Inputs are held for an exact same-ID retry." : ""));
+      if (error instanceof ApiError && error.status === 422) {
+        const invalid: FieldErrors = {};
+        const general: string[] = [];
+        // These messages/field prefixes are supplied by the existing review API.
+        // Normalization remains server-owned; do not guess a field for other errors.
+        const names: Record<string, ReviewField> = {manual_value: "manual", candidate_id: "candidate", reviewer_label: "reviewer", rationale: "rationale"};
+        for (const issue of error.message.split("; ")) {
+          const field = issue === "Manual replacement requires an explicit supported clock under normalization v1." && body.manual_value !== undefined ? "manual"
+            : issue === "Candidate does not belong to the current discrepancy evidence." && body.candidate_id !== undefined ? "candidate"
+            : names[issue.split(":")[0]];
+          if (field && (field !== "manual" || body.manual_value !== undefined) && (field !== "candidate" || body.candidate_id !== undefined)) invalid[field] = invalid[field] ? `${invalid[field]}; ${issue}` : issue;
+          else general.push(issue);
+        }
+        if (Object.keys(invalid).length) {focusError.current = true; setFieldErrors(invalid); setReviewError(general.join("; "));}
+      }
       if (!ambiguous) pending.current = null;
       if (error instanceof ApiError && error.status === 409) {
         setReviewError(message(error) + " Refreshing evidence and decision revision. Your text is preserved; inspect the current state before explicitly submitting again."); refresh();
@@ -154,17 +193,17 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
         <p className="mt-3 text-sm font-medium">Reported values</p><ul className="review-value-reference mt-2">{evidence.candidates.map(c => <li key={c.candidate_id}><strong className="font-mono">{c.canonical_clock}</strong> · {c.distinct_source_support_count} sources{c.qualifiers.length ? ` · ${c.qualifiers.join(", ")}` : ""}</li>)}</ul>
         {!evidence.candidates.length && <p className="text-sm">No supported clock values were found.</p>}
         <p className="mt-3 text-sm text-muted-foreground">Source support does not verify a historical time. Leave unresolved when the evidence is insufficient.</p>
-        <form id="case-review-form" className="review-form mt-5" onSubmit={event => { event.preventDefault(); void submit(); }}>
+        <form ref={form} id="case-review-form" noValidate className="review-form mt-5" onSubmit={event => { event.preventDefault(); void submit(); }}>
         <fieldset disabled={locked || !freshReview} className="min-w-0 space-y-4"><legend className="sr-only">Human review decision</legend>
-          <label className="block text-sm font-medium">Review action<select className="field mt-2" value={action} onChange={event => setAction(event.target.value as Action)}>
+          <label className="block text-sm font-medium">Review action<select className="field mt-2" value={action} onChange={event => {const value = event.target.value as Action; setAction(value); clearFieldError("manual", "candidate", ...(value === "override" || value === "reject" ? [] : ["rationale" as const]));}}>
             <option value="unresolved">Leave unresolved</option><option value="override">Choose a value</option>{proposal && <><option value="accept">Accept current AI proposal</option><option value="reject">Reject current AI proposal</option></>}</select></label>
           {action === "unresolved" && <p className="text-sm text-muted-foreground">Save this case as unresolved without approving a value.</p>}
           {action === "override" && <p className="text-sm text-muted-foreground">Choose a reported value or enter a clock supported by information you trust. Explain your choice.</p>}
           {(action === "accept" || action === "reject") && <p className="text-sm">{proposal ? `${action === "accept" ? "Accept" : "Reject"} AI candidate ${evidence.candidates.find(c => c.candidate_id === proposal.recommendation?.candidate_id)?.canonical_clock}. ${action === "reject" ? "Rejection leaves no approved value." : "Submission explicitly approves this observed candidate."}` : "The selected action requires a current validated AI proposal."}</p>}
-          {action === "override" && <><label className="block text-sm font-medium">Replacement origin<select className="field mt-2" value={override} onChange={event => setOverride(event.target.value)}><option value="candidate">Observed supported candidate</option><option value="manual">Human-entered clock</option></select></label>
-            {override === "candidate" ? <label className="block text-sm font-medium">Supported candidate<select className="field mt-2" value={candidate} onChange={event => setCandidate(event.target.value)}><option value="">Select a candidate</option>{evidence.candidates.map(c => <option key={c.candidate_id} value={c.candidate_id}>{c.canonical_clock} · {c.precision} · {c.distinct_source_support_count} sources</option>)}</select></label> : <label className="block text-sm font-medium">Manual clock<input aria-label="Manual clock" className="field mt-2" value={manual} maxLength={160} onChange={event => setManual(event.target.value)} aria-describedby="manual-guidance" /><span id="manual-guidance" className="mt-2 block text-xs font-normal text-muted-foreground">A human assertion, not a source claim. Use an explicit clock (for example 2:40 p.m. or 14:40). The server validates normalization v1; ambiguous values are rejected.</span></label>}</>}
-          <label className="block text-sm font-medium">Reviewer name or label<input aria-label="Reviewer name or label" aria-describedby="reviewer-guidance" className="field mt-2" required maxLength={80} value={reviewer} onChange={event => setReviewer(event.target.value)} /><span className="mt-2 block text-xs font-normal text-muted-foreground" id="reviewer-guidance">Local attribution, not a verified identity.</span></label>
-          <label className="block text-sm font-medium">Rationale{action === "override" || action === "reject" ? " (required)" : " (optional)"}<textarea className="field mt-2 min-h-24" maxLength={1000} required={action === "override" || action === "reject"} value={rationale} onChange={event => setRationale(event.target.value)} /></label>
+          {action === "override" && <><label className="block text-sm font-medium">Replacement origin<select className="field mt-2" value={override} onChange={event => {setOverride(event.target.value); clearFieldError("manual", "candidate");}}><option value="candidate">Observed supported candidate</option><option value="manual">Human-entered clock</option></select></label>
+            {override === "candidate" ? <div><label className="block text-sm font-medium">Supported candidate<select id={`${formId}-candidate`} className="field mt-2" aria-invalid={!!fieldErrors.candidate} aria-describedby={describedBy("candidate")} value={candidate} onChange={event => {setCandidate(event.target.value); clearFieldError("candidate");}}><option value="">Select a candidate</option>{evidence.candidates.map(c => <option key={c.candidate_id} value={c.candidate_id}>{c.canonical_clock} · {c.precision} · {c.distinct_source_support_count} sources</option>)}</select></label>{fieldError("candidate")}</div> : <div><label className="block text-sm font-medium">Manual clock<input id={`${formId}-manual`} aria-label="Manual clock" className="field mt-2" value={manual} maxLength={160} aria-invalid={!!fieldErrors.manual} aria-describedby={describedBy("manual", `${formId}-manual-guidance`)} onChange={event => {setManual(event.target.value); clearFieldError("manual");}} /><span id={`${formId}-manual-guidance`} className="mt-2 block text-xs font-normal text-muted-foreground">A human assertion, not a source claim. Use an explicit clock (for example 2:40 p.m. or 14:40). The server validates normalization v1; ambiguous values are rejected.</span></label>{fieldError("manual")}</div>}</>}
+          <div><label className="block text-sm font-medium">Reviewer name or label<input id={`${formId}-reviewer`} aria-label="Reviewer name or label" aria-describedby={describedBy("reviewer", `${formId}-reviewer-guidance`)} aria-invalid={!!fieldErrors.reviewer} className="field mt-2" required maxLength={80} value={reviewer} onChange={event => {setReviewer(event.target.value); clearFieldError("reviewer");}} /><span className="mt-2 block text-xs font-normal text-muted-foreground" id={`${formId}-reviewer-guidance`}>Local attribution, not a verified identity.</span></label>{fieldError("reviewer")}</div>
+          <div><label className="block text-sm font-medium">Rationale{action === "override" || action === "reject" ? " (required)" : " (optional)"}<textarea id={`${formId}-rationale`} className="field mt-2 min-h-24" aria-invalid={!!fieldErrors.rationale} aria-describedby={describedBy("rationale")} maxLength={1000} required={action === "override" || action === "reject"} value={rationale} onChange={event => {setRationale(event.target.value); clearFieldError("rationale");}} /></label>{fieldError("rationale")}</div>
         </fieldset>
         {reviewError && <p role="alert" className="notice-error mt-4">{reviewError}</p>}{notice && <p role="status" className="mt-4 text-sm text-success">{notice}</p>}
         <Button className="mt-5" variant="accent" type="submit" disabled={busy || !freshReview || (!uncertain && (action === "accept" || action === "reject") && !proposal)}>{busy ? "Submitting decision…" : uncertain ? "Retry exact review request" : "Save review"}</Button>

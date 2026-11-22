@@ -1,4 +1,5 @@
-import { api } from "../../lib/api";
+import { api, ApiTimeoutError } from "../../lib/api";
+export { apiMessage as message } from "../../lib/api";
 export type Field = "sched_dep_time" | "act_dep_time" | "sched_arr_time" | "act_arr_time";
 export const fields: Field[] = ["sched_dep_time", "act_dep_time", "sched_arr_time", "act_arr_time"];
 export const fieldLabels: Record<Field, string> = {
@@ -37,7 +38,6 @@ export interface History { events: Decision[]; total: number; page: number; page
 export interface ReviewRequest { action: Action; expected_evidence_digest: string; expected_revision: number; request_id: string; reviewer_label: string; rationale: string; candidate_id?: string; investigation_id?: string; manual_value?: string }
 export const base = (job: number, discrepancy?: string) => `/api/v1/flights/jobs/${job}${discrepancy ? `/discrepancies/${encodeURIComponent(discrepancy)}` : ""}`;
 export const readable = (value: string) => value.replace(/_/g, " ");
-export const message = (error: unknown) => error instanceof TypeError ? "The backend could not be reached. No new result was confirmed." : error instanceof Error ? error.message : "The request could not be completed.";
 // A request deadline bounds waiting, not the outcome of a server-side write.
 export async function request<T>(path: string, signal: AbortSignal, body?: unknown): Promise<T> {
   const controller = new AbortController();
@@ -46,7 +46,7 @@ export async function request<T>(path: string, signal: AbortSignal, body?: unkno
   const timeout = setTimeout(abort, body ? 45000 : 15000);
   if (signal.aborted) controller.abort();
   try { return await api<T>(path, { signal: controller.signal, ...(body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {}) }); }
-  catch (error) { if (controller.signal.aborted && !signal.aborted) throw new Error("The response timed out. Refresh reads; retry uncertain writes with the same request ID."); throw error; }
+  catch (error) { if (controller.signal.aborted && !signal.aborted) throw new ApiTimeoutError(); throw error; }
   finally { clearTimeout(timeout); signal.removeEventListener("abort", abort); }
 }
 export function validEvidence(value: Evidence, job: number, id: string) {
