@@ -9,6 +9,7 @@ import { CaseNavigation, casePagePath, loadCasePage } from "./CaseNavigation";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
 import { DatasetOverview } from "./DatasetOverview";
 import { CaseTable } from "./CaseTable";
+import "../../styles/cases-navigation.css";
 
 
 function DatasetWorkspace({ job, search, onDraftChange, navigationBlocked }: {job: number; search: string; onDraftChange: (dirty: boolean, locked: boolean) => void; navigationBlocked: boolean}) {
@@ -88,17 +89,27 @@ export function InvestigatePage() {
   }, []);
   const query = new URLSearchParams(location.search); const id = validJobId(query.get("dataset"));
   const [input, setInput] = useState(""); const [error, setError] = useState("");
+  const importInput = useRef<HTMLInputElement>(null);
   const view = investigateView(location.search);
   const overview = !!id && view === "overview";
+  const pageClass = !id ? "landing-container pastel-context pastel-page" : overview ? "overview-container pastel-context pastel-page" : view === "table" ? "cases-container cases-browse pastel-context pastel-page" : "focused-container";
   const previousView = useRef(`${id}:${overview}`);
   useEffect(() => {
     const next = `${id}:${overview}`;
     if (previousView.current !== next) window.scrollTo?.({top: 0, behavior: "auto"});
     previousView.current = next;
   }, [id, overview]);
-  return <><section className={`workspace-container investigate-page ${overview ? "overview-container" : view === "table" ? "cases-container" : "focused-container"}`}><div className={view === "case" ? "sr-only" : "page-introduction"}><h1 className="workspace-title">Investigate</h1><p className="mt-3 max-w-2xl text-muted-foreground">Compare source values and review disagreements.</p></div>
-    {!id ? <div className="working-surface mt-8 surface-section"><h2 className="text-2xl font-semibold">Open a Flights dataset.</h2><p className="mt-3 text-sm">Enter an existing Flights import number, or <Link className="underline" to="/datasets">import source observations</Link>.</p>{query.has("dataset") && <p role="alert" className="notice-error mt-4">The dataset identifier is invalid. Enter a positive Flights import number.</p>}
-      <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={event => {event.preventDefault(); const number = validJobId(input); if (!number) {setError("Enter a valid positive Flights import number."); return;} navigate(`/investigate?dataset=${number}`);}}><label className="block min-w-0 text-sm font-medium">Flights import number<input className="field mt-2" inputMode="numeric" value={input} onChange={event => {setInput(event.target.value);setError("");}} /></label><Button type="submit" variant="accent">Open investigation workspace</Button></form>{error && <p role="alert" className="notice-error mt-3">{error}</p>}
+  return <><section className={`workspace-container investigate-page ${pageClass}`}><div className={id && view === "case" ? "sr-only" : "page-introduction"}><h1 className="workspace-title">Investigate</h1>{!overview && view !== "table" && <p className="mt-3 max-w-2xl text-muted-foreground">Compare source values and review disagreements.</p>}</div>
+    {!id ? <div className="investigate-start">
+      <section className="working-surface surface-section investigate-open" aria-labelledby="open-investigation-title"><h2 id="open-investigation-title" className="text-2xl font-semibold">Open a Flights dataset.</h2><p className="mt-3 text-sm">Enter an existing Flights import number, or <Link className="underline" to="/datasets">import source observations</Link>.</p>{query.has("dataset") && <p role="alert" className="notice-error mt-4">The dataset identifier is invalid. Enter a positive Flights import number.</p>}
+      <form className="investigate-open-form" onSubmit={event => {event.preventDefault(); const number = validJobId(input); if (!number) {setError("Enter a valid positive Flights import number."); importInput.current?.focus(); return;} navigate(`/investigate?dataset=${number}`);}}><label className="block min-w-0 text-sm font-medium">Flights import number<input ref={importInput} className="field mt-2" inputMode="numeric" aria-invalid={!!error} aria-describedby={error ? "investigate-import-error" : undefined} value={input} onChange={event => {setInput(event.target.value);setError("");}} /></label><Button type="submit" variant="accent" aria-label="Open investigation workspace">Open investigation</Button></form>{error && <p id="investigate-import-error" role="alert" className="notice-error mt-3">{error}</p>}
+      <Link className="investigate-history-link" to="/history">Browse import history <span aria-hidden="true">→</span></Link>
+      </section>
+      <section className="investigate-workflow" aria-labelledby="workflow-title"><h2 id="workflow-title" className="sr-only">Investigation workflow</h2><ol>
+        <li><span className="workflow-step workflow-system" aria-hidden="true">01</span><div><h3>System findings</h3><p>Detected differences and supported values.</p></div></li>
+        <li><span className="workflow-step workflow-ai" aria-hidden="true">02</span><div><h3>AI assessment</h3><p>An explicit request for evidence-bounded suggestions or abstention.</p></div></li>
+        <li><span className="workflow-step workflow-human" aria-hidden="true">03</span><div><h3>Human review</h3><p>A documented decision—or an unresolved outcome.</p></div></li>
+      </ol><p className="workflow-note">Human review remains available without an AI assessment.</p></section>
     </div> : <DatasetWorkspace key={id} job={id} search={location.search} onDraftChange={onDraftChange} navigationBlocked={blocker.state !== "unblocked"} />}
   </section><Dialog open={blocker.state === "blocked"} onOpenChange={open => { if (!open && blocker.state === "blocked") blocker.reset(); }}>
     <DialogContent onOpenAutoFocus={() => { returnFocus.current = document.activeElement as HTMLElement; }} onPointerDownOutside={event => event.preventDefault()}

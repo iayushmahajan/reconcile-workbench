@@ -48,6 +48,14 @@ it("resets page for finding/field filters and uses server-side pagination",async
  fireEvent.click(screen.getByRole("button",{name:"Next cases"}));await screen.findByText("Page 2 · 31 matching cases");expect(router.state.location.search).toContain("kind=all");expect(router.state.location.search).toContain("page=2");
  fireEvent.click(screen.getByRole("button",{name:"Previous cases"}));await screen.findByText("Page 1 · 31 matching cases");expect(screen.getByRole("button",{name:"Previous cases"})).toBeDisabled();
 });
+it("keeps the final-page boundary and gives compact pagination controls explicit accessible names",async()=>{
+ custom=url=>url.pathname.endsWith("/discrepancies")?json({...page(url),discrepancies:[cases[0]]}):null;
+ mount("/investigate?dataset=7&view=table&kind=all&page=3");await screen.findByText("Page 3 · 31 matching cases");
+ const navigation=screen.getByRole("navigation",{name:"Case pages"});
+ expect(within(navigation).getByRole("button",{name:"Previous cases"})).toBeEnabled();
+ expect(within(navigation).getByRole("button",{name:"Next cases"})).toBeDisabled();
+ expect(vi.mocked(fetch).mock.calls.every(([,options])=>!options?.method||options.method==="GET")).toBe(true);
+});
 it("distinguishes loading and empty matching results",async()=>{
  let finish!:(r:Response)=>void;custom=url=>url.pathname.endsWith("/discrepancies")?new Promise<Response>(resolve=>{finish=resolve;}):null;
  mount();await screen.findByText("Loading cases…");expect(screen.queryByText(/No cases match/)).not.toBeInTheDocument();

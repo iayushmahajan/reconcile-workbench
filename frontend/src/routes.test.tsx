@@ -39,6 +39,17 @@ function mounted(entries = ["/"], initialIndex = entries.length - 1) {
   render(<RouterProvider router={router} future={{ v7_startTransition: true }} />);
   return router;
 }
+
+it("shows the illustrative Home comparison without fetching data or exposing prototype actions", () => {
+  mounted();
+  expect(screen.getByRole("figure", {name: "Illustrative comparison · not dataset results"})).toBeInTheDocument();
+  expect(screen.getByRole("heading", {name: "Compare the evidence"})).toBeInTheDocument();
+  expect(screen.getByText("Source support is not verification.")).toBeInTheDocument();
+  expect(screen.getByText("Select a value or leave unresolved.")).toBeInTheDocument();
+  expect(screen.getByRole("link", {name: "Open workspace"})).toHaveAttribute("href", "/datasets");
+  expect(screen.queryByText(/Visual prototype|Explore sample|Take a closer look/)).not.toBeInTheDocument();
+  expect(fetch).not.toHaveBeenCalled();
+});
 function nav(name: string) { return within(screen.getByRole("navigation", { name: "Primary" })).getByRole("link", { name }); }
 async function draft() {
   fireEvent.click(await screen.findByRole("button", { name: "Correct record 3" }));
@@ -59,7 +70,7 @@ it.each([
   expect(nav(selected)).toHaveAttribute("aria-current", "page");
   expect(screen.queryByText("Local workspace")).not.toBeInTheDocument();
   expect(document.querySelector('a[href^="/legacy/transactions"]')).toBeNull();
-  expect(screen.getByRole("link", {name: "Reconcile Workbench home"}).querySelector("img")).toHaveAttribute("src", "/brand/reconcile-symbol-dark.svg");
+  expect(screen.getByRole("link", {name: "Reconcile Workbench home"}).querySelector("img")).toHaveAttribute("src", "/brand/reconcile-symbol.svg");
   expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main-content");
   if (path !== "/legacy/transactions") expect(screen.queryByText("+ New processing job")).not.toBeInTheDocument();
 });

@@ -4,6 +4,7 @@ import { api, ApiError, apiMessage as failure } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { type AcceptedUpload, FLIGHT_FIELDS, type FlightsJob, type LocalPreview, type ObservationPage, PAGE_SIZE, POLL_INTERVAL, MAX_POLLS, localPreview, validJobId } from "./flights";
+import "../../styles/datasets-overview.css";
 
 function RawCell({ value }: { value: string }) {
   return value === "" ? <span className="text-muted-foreground" aria-label="Empty string">∅</span> : <span className="raw-value">{value}</span>;
@@ -87,7 +88,7 @@ function DatasetJob({ id, recordsOnly = false }: { id: number; recordsOnly?: boo
         {job.error_message && <p role="alert" className="notice-error mt-4">{job.error_message}</p>}
         {!!job.issues.length && <ul className="mt-3 space-y-2 text-sm" aria-label="Import diagnostics">{job.issues.map((issue, index) => <li key={index} className="text-danger">{issue.row_number !== null ? `Record ${issue.row_number}: ` : ""}{issue.message}</li>)}</ul>}
       </div>
-      {recordsOnly ? <details className="source-import-details"><summary>Import details</summary>{metadata}</details> : metadata}
+      <details className={recordsOnly ? "source-import-details" : "dataset-import-details"}><summary>Import details</summary>{metadata}</details>
 
       {job.status === "completed" && job.observations_available && <div className="surface-section">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4"><div><h3 className="text-lg font-semibold">Raw observations</h3><p className="mt-1 text-sm text-muted-foreground">Original decoded strings. ∅ marks an empty string.</p></div>
@@ -159,13 +160,14 @@ export function DatasetsPage({ datasetId, invalidId = false }: { datasetId: numb
       <DatasetJob key={datasetId} id={datasetId} recordsOnly />
     </section>;
   }
-  return <section className="workspace-container datasets-page">
+  return <section className="workspace-container datasets-page pastel-context pastel-page">
     <div className="page-introduction"><h1 className="workspace-title">Import a dataset</h1><p className="mt-3 max-w-2xl text-muted-foreground">Upload a Flights CSV to find disagreements between reported values.</p></div>
     {invalidId && <p role="alert" className="canvas-notice mt-5">The dataset identifier is invalid. Use a positive import number.</p>}
     {location.state?.acceptedDataset === datasetId && datasetId !== null && <p role="status" className="canvas-notice mt-5">Upload accepted · Import #{datasetId}. Processing status is shown below.</p>}
-    <section className="working-surface mt-8" aria-labelledby="upload-flights-title">
+    <div className="dataset-import-grid">
+    <section className="working-surface upload-surface" aria-labelledby="upload-flights-title">
       <div className="surface-section">
-          <h2 id="upload-flights-title" className="sr-only">Flights CSV upload</h2>
+          <h2 id="upload-flights-title" className="dataset-section-heading">Import source observations</h2>
           <label htmlFor="flights-file" className="text-sm font-semibold">Flights observation CSV</label>
           <input ref={input} id="flights-file" type="file" accept=".csv,text/csv" disabled={uploading} className="flight-file mt-3" aria-describedby="file-guidance required-columns" onChange={event => { setFile(event.target.files?.[0] ?? null); setUploadError(""); }} />
           <p id="file-guidance" className="mt-3 text-sm text-muted-foreground">Supported format: <code>raha_flights_v1</code>. Upload original source observations.</p>
@@ -182,9 +184,12 @@ export function DatasetsPage({ datasetId, invalidId = false }: { datasetId: numb
           {preview.headers.join(",") !== FLIGHT_FIELDS.join(",") && <p className="mt-3 text-sm text-warning">The preview header differs from the supported contract. The backend will decide whether to accept the file.</p>}{preview.prefixLimited && <p className="mt-3 text-xs text-muted-foreground">Only the bounded file prefix was read. Later content has not been inspected.</p>}</>}
       </div>}
     </section>
-    <form className="mt-6 flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); const id = validJobId(existingId); if (id) open(id); else setIdError("Enter a valid positive import number."); }}>
+    <aside className="dataset-open-panel" aria-labelledby="open-import-title"><h2 id="open-import-title" className="dataset-section-heading">Continue an import</h2><p className="dataset-open-description">Open a saved Flights dataset to inspect its original reports.</p>
+    <form className="dataset-open-form" onSubmit={event => { event.preventDefault(); const id = validJobId(existingId); if (id) open(id); else setIdError("Enter a valid positive import number."); }}>
       <div className="min-w-0"><label htmlFor="existing-import" className="text-sm">Open an existing Flights import</label><input id="existing-import" inputMode="numeric" aria-invalid={!!idError} aria-describedby={idError ? "existing-import-error" : undefined} className="field mt-2 max-w-xs" value={existingId} onChange={event => { setExistingId(event.target.value); setIdError(""); }} placeholder="Import number" /></div><Button variant="outline" type="submit" disabled={uploading}>Open import</Button>
-    </form>{idError && <p id="existing-import-error" role="alert" className="mt-3 text-sm">{idError}</p>}
+    </form>{idError && <p id="existing-import-error" role="alert" className="notice-error mt-3">{idError}</p>}
+    <Link className="dataset-history-link" to="/history">Browse import history <span aria-hidden="true">→</span></Link>
+    </aside></div>
     {datasetId !== null && <DatasetJob key={datasetId} id={datasetId} />}
 
   </section>;

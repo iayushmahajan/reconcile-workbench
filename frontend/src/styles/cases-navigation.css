@@ -1,0 +1,74 @@
+/* Only browsing/landing receive these treatments. Focused case keeps its theme. */
+.pastel-page.cases-browse .page-introduction, .pastel-page.landing-container .page-introduction { padding-top: 0; }
+.cases-browse .cases-panel { margin-top: 18px; }
+.cases-browse .cases-heading { padding-bottom: 12px; }
+.cases-browse .cases-heading h2 { font-size: var(--rw-type-section); font-weight: 550; letter-spacing: -.025em; }
+.cases-browse .cases-heading p { margin-top: 4px; overflow-wrap: anywhere; }
+.cases-browse .cases-filters { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 320px); gap: 16px; padding-top: 0; padding-bottom: 16px; }
+.cases-browse .cases-filters .field { margin-top: 6px; min-height: 44px; }
+.cases-browse .cases-table-container { padding-inline: 24px; }
+.cases-browse .cases-table { table-layout: fixed; font-size: var(--rw-type-body); }
+.cases-browse .cases-table th { font-size: var(--rw-type-meta); padding: 12px 10px; background: rgb(var(--rw-canvas)); }
+.cases-browse .cases-table th:first-child { width: 22%; }
+.cases-browse .cases-table th:nth-child(2) { width: 20%; }
+.cases-browse .cases-table th:nth-child(3) { width: 32%; }
+.cases-browse .cases-table th:nth-child(4) { width: 16%; }
+.cases-browse .cases-table th:last-child { width: 10%; }
+.cases-browse .cases-table td { padding: 12px 10px; overflow-wrap: anywhere; }
+.cases-browse .cases-table td:first-child { padding-left: 10px; }
+.cases-browse .cases-table tbody tr:hover, .cases-browse .cases-table tbody tr:focus-within { background: rgb(var(--rw-canvas)); }
+.cases-browse .case-field, .cases-browse .case-finding { max-width: none; }
+.cases-browse .case-finding > span:first-child { font-weight: 500; }
+.cases-browse .case-flight { font-weight: 600; }
+.cases-browse .case-open a { color: rgb(var(--rw-action)); font-size: var(--rw-type-control); font-weight: 550; text-underline-offset: 4px; }
+.cases-browse .case-reports { font-size: var(--rw-type-control); }
+.cases-browse .cases-pagination { padding-block: 16px 12px; border-top: 1px solid rgb(var(--rw-line)); }
+.cases-browse .cases-pagination nav { gap: 8px; }
+.cases-browse .cases-pagination button { min-width: 88px; }
+.cases-browse .cases-panel > p:last-child { padding-bottom: 20px; }
+.investigate-start { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 72px); align-items: center; margin-block: 28px; }
+.pastel-page .investigate-open { padding: 24px; }
+.investigate-open h2 { font-size: var(--rw-type-section); line-height: 1.3; font-weight: 550; letter-spacing: -.025em; }
+.investigate-open > p { max-width: 520px; font-size: var(--rw-type-body); line-height: 1.6; }
+.investigate-open-form { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.investigate-open-form label { flex: 1; max-width: 260px; }
+.investigate-open-form .field { min-width: 0; }
+.investigate-history-link { display: inline-flex; gap: 12px; align-items: center; min-height: 44px; margin-top: 12px; color: rgb(var(--rw-action)); font-size: var(--rw-type-control); font-weight: 550; }
+.investigate-history-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.investigate-workflow { min-width: 0; padding: 8px 0; max-width: 680px; }
+.investigate-workflow ol { display: grid; gap: 24px; }
+.investigate-workflow li { display: flex; align-items: start; gap: 16px; }
+.workflow-step { display: inline-flex; width: 44px; height: 44px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: var(--rw-radius-control); font-size: var(--rw-type-meta); color: rgb(var(--rw-text)); font-variant-numeric: tabular-nums; }
+.workflow-system { background: rgb(var(--rw-source)); }
+.workflow-ai { background: rgb(var(--rw-comparison)); }
+.workflow-human { background: rgb(var(--rw-review)); }
+.investigate-workflow h3 { font-size: 20px; font-weight: 550; letter-spacing: -.025em; }
+.investigate-workflow li p { margin-top: 4px; font-size: var(--rw-type-body); line-height: 1.6; max-width: 440px; color: rgb(var(--rw-muted)); }
+.workflow-note { margin: 20px 0 0 60px; font-size: var(--rw-type-meta); line-height: 1.6; color: rgb(var(--rw-muted)); }
+@media (max-width: 900px) {
+  .cases-browse .cases-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cases-browse .cases-table tbody { display: block; }
+  .cases-browse .cases-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding-block: 16px; border-top: 1px solid rgb(var(--rw-line)); }
+  .cases-browse .cases-table td { max-width: none; padding: 0; border: 0; }
+  .cases-browse .cases-table td:first-child { padding-left: 0; }
+  .cases-browse .case-flight { grid-column: 1; grid-row: 1; align-self: center; }
+  .cases-browse .case-field { grid-column: 1 / -1; grid-row: 2; font-size: var(--rw-type-control); }
+  .cases-browse .case-finding { grid-column: 1 / -1; grid-row: 3; }
+  .cases-browse .case-reports { grid-column: 1 / -1; grid-row: 4; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; color: rgb(var(--rw-muted)); font-size: 14px; }
+  .cases-browse .case-reports > span { margin-top: 0; }
+  .cases-browse .case-open { grid-column: 2; grid-row: 1; }
+  .investigate-start { gap: 28px; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .investigate-open-form { align-items: start; flex-direction: column; }
+  .investigate-open-form label { flex: auto; width: 100%; max-width: none; }
+}
+@media (max-width: 767px) {
+  .investigate-start { grid-template-columns: 1fr; gap: 24px; margin-block: 20px; }
+  .pastel-page .investigate-open { padding: 20px; }
+  .investigate-workflow { padding: 0 2px; }
+  .cases-browse .cases-filters { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .cases-browse .cases-table-container { padding-inline: 20px; }
+  .cases-browse .cases-heading { gap: 8px; }
+  .cases-browse .cases-pagination { align-items: start; gap: 12px; }
+  .cases-browse .cases-pagination nav { width: 100%; }
+  .cases-browse .cases-pagination button { flex: 1; }
+}

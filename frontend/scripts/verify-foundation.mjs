@@ -136,14 +136,14 @@ try {
       await page.goto(origin + path);
       await expect(page.locator("main h1")).toBeVisible();
       if (path === "/") await page.evaluate(async () => {
-        await Promise.all([...document.querySelectorAll(".hero-enter")].flatMap(element => element.getAnimations()).map(animation => animation.finished.catch(() => {})));
+        await Promise.all([...document.querySelectorAll(".home-copy, .home-comparison")].flatMap(element => element.getAnimations()).map(animation => animation.finished.catch(() => {})));
       });
       assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(20, 40, 35)");
-      assert.equal(await page.locator("header").first().evaluate(element => getComputedStyle(element).backgroundColor), "rgb(20, 40, 35)");
+      assert.equal(await page.locator("header").first().evaluate(element => getComputedStyle(element).backgroundColor), "rgb(246, 246, 242)");
       if (path === "/datasets") {
         await page.getByLabel("Flights observation CSV").setInputFiles({ name: "synthetic-flights.csv", mimeType: "text/csv", buffer: Buffer.from(previewCsv) });
         await expect(page.getByRole("region", { name: "Local CSV preview" })).toBeVisible();
-        assert.equal(await page.locator(".working-surface").first().evaluate(element => getComputedStyle(element).backgroundColor), "rgb(227, 234, 225)");
+        assert.equal(await page.locator(".working-surface").first().evaluate(element => getComputedStyle(element).backgroundColor), "rgb(255, 255, 255)");
       }
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       if (!fits) {
@@ -160,7 +160,7 @@ try {
       assert(await page.locator(".brand-symbol").evaluate(img => img.complete && img.naturalWidth > 0));
       if (width >= 768 && !["/not-a-page", "/legacy/transactions"].includes(path)) {
         assert.equal(await active.evaluate(e => getComputedStyle(e).backgroundColor), "rgba(0, 0, 0, 0)");
-        assert.equal(await active.evaluate(e => getComputedStyle(e).color), "rgb(216, 250, 119)");
+        assert.equal(await active.evaluate(e => getComputedStyle(e).color), "rgb(45, 98, 87)");
       }
       if (width < 768) {
         const trigger = page.getByRole("button", { name: "Open navigation" });

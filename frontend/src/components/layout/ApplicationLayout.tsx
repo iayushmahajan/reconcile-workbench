@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Button } from "../ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "../ui/dialog";
 import { protectExportRecovery } from "../../features/history/exportRecovery";
+import "../../styles/pastel.css";
 
 const destinations = [["/", "Home"], ["/datasets", "Datasets"], ["/investigate", "Investigate"], ["/history", "History"]] as const;
 
@@ -51,16 +52,16 @@ export function ApplicationLayout() {
     </NavLink>
   ));
   return (
-    <div className={`canvas-context ${home ? "home-mode" : "workspace-mode"} flex min-h-screen flex-col`}>
-      <a className="skip-link" href="#main-content" onClick={(event) => {
+    <div className={`${home ? "home-mode pastel-context" : "canvas-context workspace-mode"} flex min-h-screen flex-col`}>
+      <a className="skip-link pastel-context" href="#main-content" onClick={(event) => {
         event.preventDefault();
         heading.current?.focus({ preventScroll: true });
         heading.current?.scrollIntoView({ behavior: "auto", block: "start" });
       }}>Skip to content</a>
-      <header className="app-header site-header">
+      <header className="app-header site-header pastel-context">
         <Link to="/" className="brand-lockup" aria-label="Reconcile Workbench home">
-          <img src="/brand/reconcile-symbol-dark.svg" width="42" height="42" alt="" className="brand-symbol" />
-          <span className="brand-name"><img src="/brand/reconcile-wordmark-dark.svg" width="145" height="29" alt="" /><span>Workbench</span></span>
+          <img src="/brand/reconcile-symbol.svg" width="42" height="42" alt="" className="brand-symbol" />
+          <span className="brand-name"><img src="/brand/reconcile-wordmark.svg" width="145" height="29" alt="" /><span>Workbench</span></span>
         </Link>
         <nav ref={primaryNavigation} aria-label="Primary" className="desktop-navigation hidden md:flex">{nav()}</nav>
         <Dialog open={menuOpen} onOpenChange={(open) => { if (open) { menuLocation.current = location.key; menuNavigating.current = false; } setMenuOpen(open); }}>
@@ -70,7 +71,7 @@ export function ApplicationLayout() {
               <span className="sr-only">Menu</span>
             </Button>
           </DialogTrigger>
-          <DialogContent className="canvas-context top-4 translate-y-0" onCloseAutoFocus={(event) => {
+          <DialogContent className="pastel-context top-4 translate-y-0" onCloseAutoFocus={(event) => {
             if (menuNavigating.current || menuLocation.current !== location.key) {
               event.preventDefault();
               queueMicrotask(() => {
@@ -91,7 +92,7 @@ export function ApplicationLayout() {
         </Dialog>
       </header>
       <main id="main-content" ref={heading} tabIndex={-1} className="flex-1 outline-none"><Outlet context={{ workspaceSearch: navigationSearch }} /></main>
-      <footer className="app-header site-footer">Reconcile Workbench</footer>
+      <footer className="app-header site-footer pastel-context">Reconcile Workbench</footer>
     </div>
   );
 }

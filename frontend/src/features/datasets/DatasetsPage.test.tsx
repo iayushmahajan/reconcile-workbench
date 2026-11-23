@@ -49,6 +49,19 @@ it("shows the supported schema and bounded raw local preview without legacy or a
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it("keeps existing-import navigation separate from upload and preserves collapsed import provenance", async () => {
+  mount("/datasets?dataset=7");
+  await screen.findByRole("heading", {name: "Raw observations"});
+  expect(screen.getByRole("link", {name: /Browse import history/})).toHaveAttribute("href", "/history");
+  const details = screen.getByText("Import details").closest("details")!;
+  expect(details).not.toHaveAttribute("open");
+  fireEvent.click(screen.getByText("Import details"));
+  expect(within(details).getByText(job.input_sha256)).toBeInTheDocument();
+  expect(within(details).getByText("Stored observations")).toBeInTheDocument();
+  expect(screen.getByLabelText("Flights observation CSV")).toHaveAttribute("aria-describedby", "file-guidance required-columns");
+  expect(vi.mocked(fetch).mock.calls.every(([, options]) => options?.method !== "POST")).toBe(true);
+});
+
 it("submits the original File multipart, then retrieves real status and bounded persisted observations", async () => {
   const { router } = mount();
   const file = new File([csv], "observations.csv", { type: "text/csv" });

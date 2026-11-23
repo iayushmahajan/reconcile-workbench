@@ -17,7 +17,7 @@ export function CaseTable({job, filename, search, data, loading, error, kind, fi
   kind: Kind; field: string; page: number; update: (values: Record<string, string | null>) => void; retry: () => void;
 }) {
   return <section className="working-surface cases-panel" aria-labelledby="cases-title" aria-busy={loading}>
-    <div className="surface-section cases-heading"><div><h2 id="cases-title" className="text-2xl font-semibold">Cases</h2><p className="mt-2 break-words text-sm text-muted-foreground">{filename} · Import #{job}</p></div><p className="text-sm text-muted-foreground">Each case checks one time field for a flight.</p></div>
+    <div className="surface-section cases-heading"><div><h2 id="cases-title" className="text-2xl font-semibold">Cases</h2><p className="mt-2 break-words text-sm text-muted-foreground">{filename} · Import #{job}</p></div></div>
     <div className="cases-filters surface-section">
       <label className="text-sm font-medium">Finding<select className="field mt-2" value={kind} onChange={event => update({kind: event.target.value, page: null})}>
         <option value="attention">Flagged cases</option><option value="conflict">Sources disagree</option><option value="missing">Missing or unavailable information</option><option value="uncertain">Uncertain evidence</option><option value="all">All cases</option>
@@ -28,7 +28,7 @@ export function CaseTable({job, filename, search, data, loading, error, kind, fi
     {error && <div role="alert" className="surface-section"><p className="notice-error">{error}</p><Button className="mt-3" variant="outline" onClick={retry}>Retry cases</Button></div>}
     {!loading && !error && data && <>
       {data.ungroupable_observation_count > 0 && <p className="px-6 pb-4 text-sm text-warning">{data.ungroupable_observation_count.toLocaleString()} source records could not be grouped. They remain available in All source records.</p>}
-      {!data.discrepancies.length ? <p className="surface-section text-sm">{page > 1 ? "No cases on this page. Return to an earlier page." : "No cases match these filters. Try All cases; no detected issue does not establish correctness."}</p> :
+      {!data.discrepancies.length ? <p className="surface-section text-sm">{page > 1 ? "No cases on this page. Return to an earlier page." : "No cases match these filters. Try All cases."}</p> :
         <div className="cases-table-container"><table className="cases-table" role="table" aria-label="Cases"><caption className="sr-only">Flight time-field cases for import {job}. Findings do not represent human review decisions.</caption>
           <thead role="rowgroup"><tr role="row">{["Flight", "Information", "Finding", "Reports", "Open"].map(label => <th key={label} role="columnheader" scope="col">{label}</th>)}</tr></thead>
           <tbody role="rowgroup">{data.discrepancies.map(item => <tr role="row" key={item.discrepancy_id}>
@@ -38,7 +38,7 @@ export function CaseTable({job, filename, search, data, loading, error, kind, fi
             <td role="cell" className="case-open"><Link aria-label={`Open case for ${item.flight}, ${fieldLabels[item.field]}`} to={{pathname: "/investigate", search: investigateSearch(search, "case", {discrepancy: item.discrepancy_id})}}>Open case</Link></td>
           </tr>)}</tbody>
         </table></div>}
-      <div className="cases-pagination surface-section"><p className="text-sm">Page {page} · {data.total.toLocaleString()} matching cases</p><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={page === 1} onClick={() => update({page: String(page - 1)})}>Previous cases</Button><Button variant="outline" disabled={page * 15 >= data.total} onClick={() => update({page: String(page + 1)})}>Next cases</Button></div></div>
+      <div className="cases-pagination surface-section"><p className="text-sm" aria-live="polite">Page {page} · {data.total.toLocaleString()} matching cases</p><nav aria-label="Case pages" className="flex flex-wrap gap-2"><Button variant="outline" aria-label="Previous cases" disabled={page === 1} onClick={() => update({page: String(page - 1)})}>Previous</Button><Button variant="outline" aria-label="Next cases" disabled={page * 15 >= data.total} onClick={() => update({page: String(page + 1)})}>Next</Button></nav></div>
       <p className="px-6 pb-6 text-xs text-muted-foreground">Review status is available inside each case. No detected issue does not mean a value is verified.</p>
     </>}
   </section>;

@@ -4,6 +4,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { type FlightsJob } from "../datasets/flights";
 import { type Kind, type QueuePage, base, fields, investigateSearch, message, request } from "./contracts";
+import "../../styles/datasets-overview.css";
 
 const kinds = ["all", "attention", "conflict", "missing", "uncertain"] as const;
 type CountKind = typeof kinds[number];
@@ -65,29 +66,33 @@ export function DatasetOverview({job, search}: {job: FlightsJob; search: string}
   const complete = kinds.every(kind => counts[kind] !== undefined);
   return <section aria-labelledby="dataset-overview-title" className="dataset-overview">
     <div className="overview-heading">
-      <div><p className="text-sm text-muted-foreground">Import #{job.id}</p><h2 id="dataset-overview-title" className="mt-2 text-3xl font-semibold tracking-tight">Flights dataset</h2><p className="mt-2 break-words text-sm text-muted-foreground">{job.filename_original}</p></div>
+      <div><h2 id="dataset-overview-title" className="text-3xl font-semibold tracking-tight">Flights dataset</h2><p className="overview-file text-sm text-muted-foreground"><span>Import #{job.id}</span><span aria-hidden="true">·</span><span>{job.filename_original}</span></p></div>
       <Badge variant="success">{job.status}</Badge>
     </div>
-    <p className="mt-3 text-muted-foreground">See what was imported, then explore the cases that were flagged.</p>
     <dl className="overview-metrics">
-      <div><dt>Flights</dt><dd>{flights !== null ? flights.toLocaleString() : all === undefined ? "…" : "Unavailable"}</dd></div>
-      <div><dt>Source records</dt><dd>{records?.toLocaleString() ?? "Unavailable"}</dd></div>
-      <div><dt>Flagged cases</dt><dd>{display("attention")}</dd></div>
+      <div><dt>Flights</dt><dd data-unavailable={flights === null && all !== undefined}>{flights !== null ? flights.toLocaleString() : all === undefined ? "…" : "Unavailable"}</dd></div>
+      <div><dt>Source records</dt><dd data-unavailable={records === null}>{records?.toLocaleString() ?? "Unavailable"}</dd></div>
+      <div><dt>Flagged cases</dt><dd data-unavailable={!!counts.attention?.error}>{display("attention")}</dd></div>
     </dl>
     <p className="text-sm text-muted-foreground">{display("all")} cases across four time fields. Flags describe findings, not review progress.</p>
     {!complete && <p role="status" className="mt-3 text-sm text-muted-foreground">Loading dataset summary…</p>}
     {all?.total !== undefined && flights === null && <p role="alert" className="notice-error mt-4">The case count does not match the four-field Flights contract. Flight count is unavailable.</p>}
     {all?.ungroupable !== undefined && all.ungroupable > 0 && <p className="canvas-notice mt-4">{all.ungroupable.toLocaleString()} source records could not be grouped into flights. They remain available in All source records.</p>}
     {errors.length > 0 && <div className="mt-4 space-y-3" role="alert">{errors.map(kind => <div key={kind} className="text-sm"><p>{kind === "all" ? "Case totals" : kind === "attention" ? "Flagged cases" : issueRows.find(row => row[0] === kind)?.[1]}: {counts[kind]!.error}</p><Button className="mt-2" variant="outline" size="sm" disabled={!complete} onClick={() => retryCount(kind)}>Retry {kind === "all" ? "case totals" : kind === "attention" ? "flagged cases" : issueRows.find(row => row[0] === kind)?.[1].toLowerCase()}</Button></div>)}</div>}
-    <div className="overview-actions">
-      <Button asChild variant="accent"><Link to={{pathname: "/investigate", search: reviewing}}>{counts.attention?.total === 0 ? "Explore cases" : "Review cases"}</Link></Button>
-    </div>
+    <div className="overview-content-grid">
     <section className="working-surface overview-findings" aria-labelledby="overview-findings-title">
       <div className="surface-section"><h3 id="overview-findings-title" className="text-xl font-semibold">What was found</h3>
         <dl className="overview-issues">{issueRows.map(([key, label, kind]) => <div key={key}><dt><Link to={{pathname: "/investigate", search: investigateSearch(search, "table", {kind, field: null, page: "1"})}}>{label}</Link></dt><dd>{display(key)}</dd></div>)}</dl>
         <p className="mt-4 text-sm text-muted-foreground">Counts refer to cases. Categories can overlap.</p>
       </div>
     </section>
+    <aside className="overview-aside" aria-label="Next steps">
+      <section className="overview-next-step" aria-labelledby="overview-next-title"><h3 id="overview-next-title">Start with a case</h3><p>Review one time field at a time. Leave unresolved when evidence is insufficient.</p>
+        <Button asChild variant="accent"><Link to={{pathname: "/investigate", search: reviewing}}>{counts.attention?.total === 0 ? "Explore cases" : "Review cases"}</Link></Button>
+      </section>
+      <Link className="overview-history-link" to={`/history?dataset=${job.id}`}><strong>Review history</strong><span>Recorded decisions and frozen exports <span aria-hidden="true">→</span></span></Link>
+    </aside>
+    </div>
     {counts.attention?.total === 0 && <p className="mt-5 text-sm">No cases were flagged for attention. This does not establish that every reported value is correct.</p>}
     {all?.total === 0 && <p className="mt-3 text-sm">No grouped flight/field cases are available. You can still inspect the original source records.</p>}
     <details className="mt-6 text-sm"><summary>Dataset details</summary><dl className="evidence-references mt-3"><dt>Supported format</dt><dd>{job.job_kind} · version {job.contract_version}</dd><dt>Case</dt><dd>One flight and one time field. Each grouped flight has four cases.</dd><dt>Source record</dt><dd>One original report. Source records and review cases are different units.</dd><dt>Grouping</dt><dd>Flight identifiers apply within this benchmark snapshot. Source agreement does not establish correctness.</dd></dl></details>

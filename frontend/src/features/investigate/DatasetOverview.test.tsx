@@ -53,6 +53,7 @@ it("uses server totals rather than response-page length, keeps units honest and 
   expect(calls.filter(([url]) => String(url).includes("/discrepancies?")).every(([url]) => String(url).includes("page_size=1"))).toBe(true);
   expect(calls.some(([url]) => /investigations|\/review|observations|exports/.test(String(url)))).toBe(false);
   expect(screen.queryByText(/reviewed cases|completion percentage|remaining cases/i)).not.toBeInTheDocument();
+  expect(within(screen.getByRole("complementary", {name: "Next steps"})).getByRole("link", {name: /Review history/})).toHaveAttribute("href", "/history?dataset=7");
 });
 
 it("keeps overview counts unfiltered and supports cases, back/forward, category links and original records", async () => {

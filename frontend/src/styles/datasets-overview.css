@@ -1,0 +1,94 @@
+/* Shared page primitives are opt-in through .pastel-page. Focused review,
+   History and source-record routes retain their existing surfaces. */
+.workspace-mode:has(> main > .pastel-page) { background: rgb(var(--rw-canvas)); color: rgb(var(--rw-text)); }
+.pastel-page.workspace-container { width: 100%; max-width: none; margin-inline: 0; padding: 20px var(--rw-gutter) 28px; font-size: var(--rw-type-body); }
+.pastel-page .page-introduction { padding-top: 0; }
+.pastel-page.overview-container .page-introduction { padding-top: 0; }
+.pastel-page .workspace-title { font-size: var(--rw-type-page); line-height: 1.2; font-weight: 550; letter-spacing: -.035em; }
+.pastel-page .page-introduction > p { margin-top: 8px; font-size: var(--rw-type-body); line-height: 1.6; }
+.pastel-page .working-surface {
+  --background: var(--rw-surface); --surface: var(--rw-surface); --foreground: var(--rw-text);
+  --secondary: var(--rw-source); --border: var(--rw-line); --muted: var(--rw-muted);
+  --primary: var(--rw-action); --primary-foreground: var(--rw-surface);
+  --input-surface: var(--rw-surface); --input-border: var(--rw-input-border); --focus: var(--rw-action);
+  --success: var(--rw-success); --warning: var(--rw-warning); --danger: var(--rw-danger);
+  background: rgb(var(--rw-surface)); border: 1px solid rgb(var(--rw-line)); border-radius: var(--rw-radius-surface); box-shadow: var(--rw-shadow-surface);
+}
+.pastel-page .surface-section { padding: 20px 24px; }
+.pastel-page .surface-section > div { min-width: 0; }
+.pastel-page .text-sm, .pastel-page .field, .pastel-page button, .pastel-page a.inline-flex { font-size: var(--rw-type-control); }
+.pastel-page .text-xs { font-size: var(--rw-type-meta); }
+.pastel-page button, .pastel-page a.inline-flex, .pastel-page .field { border-radius: var(--rw-radius-control); }
+.pastel-page .field { font-size: var(--rw-type-body); min-height: 44px; }
+.pastel-page .canvas-notice { border-color: rgb(var(--rw-action)); background: rgb(var(--rw-source)); color: rgb(var(--rw-text)); font-size: var(--rw-type-control); }
+.pastel-page .notice-error { overflow-wrap: anywhere; }
+.pastel-page .flight-table { font-size: var(--rw-type-control); }
+.pastel-page .flight-table th { font-size: var(--rw-type-meta); background: rgb(var(--rw-canvas)); padding: 12px 16px; }
+.pastel-page .flight-table td { padding: 14px 16px; }
+.pastel-page .table-scroll:focus-visible { outline-offset: -3px; }
+.pastel-page .dataset-view-navigation { margin-top: 12px; gap: 8px 24px; font-size: var(--rw-type-control); border-bottom: 1px solid rgb(var(--rw-line)); }
+.pastel-page .dataset-view-navigation a[aria-current="page"] { color: rgb(var(--rw-action)); border-bottom: 2px solid currentColor; }
+.dataset-import-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 24px; margin-top: 24px; align-items: start; }
+.dataset-section-heading { font-size: var(--rw-type-section); line-height: 1.3; font-weight: 550; letter-spacing: -.025em; }
+.upload-surface .dataset-section-heading { margin-bottom: 16px; }
+.pastel-page .flight-file { padding: 20px; background: rgb(var(--rw-source) / .35); border-color: rgb(var(--rw-action) / .65); font-size: var(--rw-type-control); }
+.pastel-page .flight-file::file-selector-button { background: rgb(var(--rw-action)); color: rgb(var(--rw-surface)); border-radius: 8px; font-size: var(--rw-type-control); padding: 10px 14px; }
+.pastel-page #required-columns { line-height: 1.8; overflow-wrap: anywhere; }
+.dataset-open-panel { min-width: 0; padding: 24px; background: rgb(var(--rw-source)); border: 1px solid rgb(var(--rw-line)); border-radius: var(--rw-radius-surface); }
+.dataset-open-description { max-width: 400px; color: rgb(var(--rw-text)); font-size: var(--rw-type-body); margin-top: 10px; line-height: 1.6; }
+.dataset-open-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-top: 20px; }
+.dataset-open-form > div { flex: 1; min-width: min(100%, 160px); }
+.dataset-open-form .field { max-width: none; }
+.dataset-history-link { display: inline-flex; align-items: center; min-height: 44px; gap: 12px; color: rgb(var(--rw-action)); font-size: var(--rw-type-control); font-weight: 550; margin-top: 12px; }
+.dataset-history-link:hover, .overview-history-link:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.dataset-import-details { padding: 16px 24px; border-top: 1px solid rgb(var(--rw-line)); }
+.dataset-import-details > summary { font-size: var(--rw-type-control); color: rgb(var(--rw-action)); min-height: 28px; }
+.dataset-import-details > dl { padding-inline: 0; padding-bottom: 0; }
+.pastel-page .dataset-overview { margin-top: 12px; padding-bottom: 0; }
+.pastel-page .overview-heading h2 { margin-top: 4px; font-size: var(--rw-type-section); font-weight: 550; }
+.pastel-page .overview-heading p:last-child { margin-top: 4px; }
+.overview-file { display: flex; flex-wrap: wrap; gap: 4px 10px; overflow-wrap: anywhere; }
+.overview-file > span { min-width: 0; }
+.pastel-page .overview-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 16px 0 8px; }
+.pastel-page .overview-metrics > div { min-width: 0; padding: 16px 20px; background: rgb(var(--rw-surface)); border: 1px solid rgb(var(--rw-line)); border-radius: var(--rw-radius-surface); box-shadow: var(--rw-shadow-surface); }
+.pastel-page .overview-metrics > div:nth-child(2) { background: rgb(var(--rw-source) / .5); }
+.pastel-page .overview-metrics > div:nth-child(3) { background: rgb(var(--rw-comparison)); }
+.pastel-page .overview-metrics dt { font-size: var(--rw-type-control); color: rgb(var(--rw-text)); }
+.pastel-page .overview-metrics dd { font-size: 44px; font-weight: 550; line-height: 1.15; letter-spacing: -.04em; margin-top: 4px; }
+.pastel-page .overview-metrics dd[data-unavailable="true"] { font-size: 18px; letter-spacing: normal; line-height: 1.5; }
+.overview-content-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 24px; margin-top: 16px; align-items: stretch; }
+.pastel-page .overview-findings { margin-top: 0; }
+.pastel-page .overview-findings .surface-section { padding-block: 16px; }
+.pastel-page .overview-findings h3 { font-size: var(--rw-type-section); font-weight: 550; letter-spacing: -.025em; }
+.pastel-page .overview-issues { margin-top: 8px; }
+.pastel-page .overview-issues > div { align-items: center; gap: 16px; padding-block: 4px; border-bottom: 1px solid rgb(var(--rw-line)); }
+.pastel-page .overview-issues > div:last-child { border-bottom: 0; }
+.pastel-page .overview-issues dt { flex: 1; min-width: 0; font-size: var(--rw-type-body); }
+.pastel-page .overview-issues a { display: inline-flex; max-width: 100%; min-height: 44px; align-items: center; }
+.pastel-page .overview-issues dd { flex-shrink: 0; white-space: nowrap; font-size: 24px; font-weight: 550; color: rgb(var(--rw-text)); }
+.overview-aside { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.overview-next-step { flex: 1; background: rgb(var(--rw-review)); border-radius: var(--rw-radius-surface); border: 1px solid rgb(var(--rw-line)); padding: 20px 24px; }
+.overview-next-step h3 { font-size: var(--rw-type-section); font-weight: 550; letter-spacing: -.025em; }
+.overview-next-step p { font-size: var(--rw-type-body); line-height: 1.6; max-width: 430px; margin: 10px 0 16px; }
+.overview-history-link { display: flex; flex-direction: column; justify-content: center; min-height: 56px; padding: 4px 8px; gap: 4px; font-size: var(--rw-type-control); color: rgb(var(--rw-action)); }
+.overview-history-link > span { font-size: var(--rw-type-meta); color: rgb(var(--rw-muted)); }
+.pastel-page .dataset-overview > details { margin-top: 16px; font-size: var(--rw-type-control); }
+.pastel-page .dataset-overview > details > summary { min-height: 44px; color: rgb(var(--rw-action)); }
+@media (max-width: 1100px) { .dataset-import-grid { grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 20px; } }
+@media (max-width: 767px) {
+  .pastel-page.workspace-container { padding-top: 20px; }
+  .pastel-page .workspace-title { font-size: 32px; }
+  .dataset-import-grid, .overview-content-grid { grid-template-columns: 1fr; gap: 16px; }
+  .pastel-page .surface-section, .dataset-open-panel, .overview-next-step { padding: 20px; }
+  .pastel-page .flight-file { padding: 10px; }
+  .pastel-page .flight-file::file-selector-button { margin-right: 8px; padding-inline: 12px; min-height: 44px; }
+  .pastel-page .overview-metrics { gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pastel-page .overview-metrics > div { padding: 16px; }
+  .pastel-page .overview-metrics > div:last-child { grid-column: 1 / -1; }
+  .pastel-page .overview-metrics dd { font-size: 36px; }
+  .pastel-page .overview-issues dd { font-size: 22px; }
+  .dataset-import-details { padding-inline: 20px; }
+  .dataset-open-form { align-items: stretch; flex-direction: column; }
+  .dataset-open-form > div { flex: auto; width: 100%; }
+  .dataset-open-form button { align-self: start; }
+}

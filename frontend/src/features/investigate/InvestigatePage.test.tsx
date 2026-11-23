@@ -85,6 +85,20 @@ it("opens missing/invalid context without fetching and accepts a durable Flights
   fireEvent.click(screen.getByRole("button", {name: "Open investigation workspace"}));
   await screen.findByRole("heading", {name: "Flights dataset"}); expect(router.state.location.search).toBe("?dataset=7");
 });
+it("explains investigation responsibilities without requesting AI and associates landing validation with its field", async () => {
+  mount("/investigate");
+  const workflow = screen.getByRole("region", {name: "Investigation workflow"});
+  for (const name of ["System findings", "AI assessment", "Human review"]) expect(within(workflow).getByRole("heading", {name})).toBeInTheDocument();
+  expect(screen.getByRole("link", {name: /Browse import history/})).toHaveAttribute("href", "/history");
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", {name: "Open investigation workspace"}));
+  const input = screen.getByLabelText("Flights import number");
+  expect(input).toHaveFocus(); expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(input).toHaveAccessibleDescription("Enter a valid positive Flights import number.");
+  fireEvent.change(input, {target: {value: "7"}});
+  expect(input).toHaveAttribute("aria-invalid", "false"); expect(input).not.toHaveAttribute("aria-describedby");
+  expect(fetch).not.toHaveBeenCalled();
+});
 it.each(["pending", "queued", "processing", "failed"])("does not request a discrepancy queue for a %s dataset", async status => {
   custom = url => /\/jobs\/7$/.test(url.pathname) ? json({...job, status, error_message: status === "failed" ? "Import validation failed." : null}) : null;
   mount(); await screen.findByRole("heading", {name: status === "failed" ? "This import failed." : "The dataset is not ready for investigation."});
