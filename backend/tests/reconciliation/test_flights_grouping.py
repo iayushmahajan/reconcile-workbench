@@ -19,8 +19,8 @@ from app.reconciliation.grouping import (
 from app.reconciliation import observations as projection
 from app.reconciliation.observations import load_grouped_flights
 from app.services.job_processing import process_job
-from test_flights_intake import csv_bytes, observation, submit
-from test_uploads import VALID_CSV
+from support.intake import csv_bytes, observation, submit
+from support.legacy import VALID_CSV
 
 
 def raw(key, position, *, job_id=1, src="source-a", flight="ZZ-1-AAA-BBB", issues=()):

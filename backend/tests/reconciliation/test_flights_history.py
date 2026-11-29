@@ -1,10 +1,6 @@
 """Read-only Flights history and schema interoperability on disposable state."""
-from dataclasses import asdict
 from datetime import datetime
-import json
-from pathlib import Path
 from fastapi.testclient import TestClient
-from pydantic import TypeAdapter
 import pytest
 from sqlalchemy import event
 from sqlalchemy.exc import OperationalError
@@ -12,11 +8,9 @@ from sqlmodel import Session
 from app.core.db import engine
 from app.main import app
 from app.models.processing_job import ProcessingJob
-from app.reconciliation.evidence import FieldEvidence, investigate_field
-from app.reconciliation.grouping import RawObservation, group_flights
 from app.services.job_processing import process_job
-from test_flights_intake import submit
-from test_uploads import VALID_CSV
+from support.intake import submit
+from support.legacy import VALID_CSV
 
 @pytest.fixture
 def client():
@@ -65,12 +59,3 @@ def test_empty_history_and_storage_failure(client, monkeypatch):
     monkeypatch.setattr(Session, 'exec', failed)
     response = client.get('/api/v1/flights/jobs')
     assert response.status_code == 503 and response.json()['detail'] == 'Flights history storage is unavailable.'
-
-def test_frontend_evidence_fixture_matches_backend_schema_and_computation():
-    path = Path(__file__).resolve().parents[2] / 'frontend/scripts/fixtures/investigation.json'
-    fixture = json.loads(path.read_text())
-    typed = TypeAdapter(FieldEvidence).validate_python(fixture)
-    rows = [RawObservation(typed.job_id, c.tuple_id, c.row_number, c.src, typed.flight,
-                           c.normalization.raw, '', '', '') for c in typed.claims]
-    reconstructed = investigate_field(group_flights(rows).groups[0], typed.field)
-    assert json.loads(json.dumps(asdict(reconstructed))) == fixture

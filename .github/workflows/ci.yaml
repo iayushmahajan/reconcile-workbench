@@ -33,6 +33,35 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
       - run: pnpm build
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g pnpm@10.32.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Use the runner's existing Chromium browser
+        run: |
+          browser=$(command -v google-chrome || command -v chromium || command -v chromium-browser) || {
+            echo 'No existing Chromium browser; smoke verification cannot run without a provisioned browser.' >&2
+            exit 1
+          }
+          echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=$browser" >> "$GITHUB_ENV"
+      - run: pnpm test:browser
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: mocked-browser-diagnostics
+          path: |
+            /tmp/reconcile-foundation-*
+            /tmp/reconcile-export-recovery-*
   async-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 15

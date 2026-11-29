@@ -1,3 +1,4 @@
+import {reviewDecision, json} from "../../test/flights";
 import { createRef } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -9,7 +10,6 @@ import { type Evidence, type Review } from "./contracts";
 const evidence = fixture as unknown as Evidence;
 const review: Review = {job_id: 7, discrepancy_id: evidence.discrepancy_id, evidence_digest: evidence.evidence_digest, state: "unreviewed", stale: false, revision: 0, decision: null, resolution: null, reviewer_identity_verified: false};
 const manualError = "Manual replacement requires an explicit supported clock under normalization v1.";
-const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {status, headers: {"Content-Type": "application/json"}});
 const refresh = vi.fn(), onDraftChange = vi.fn();
 function mount() {
   return render(<Dialog open><ReviewPanel evidence={evidence} ai={{status: "not_requested", investigation: null}} review={review} history={{events: [], total: 0, page: 1, page_size: 5}} errors={[]} ready refresh={refresh} setAI={vi.fn()} setHistory={vi.fn()} onDraftChange={onDraftChange} detail={{kind: "review-form"}} openDetail={vi.fn()} returnFocus={createRef<HTMLElement>()} /></Dialog>);
@@ -79,7 +79,7 @@ it("associates candidate selection errors and removes irrelevant errors when act
 
 it("does not require a rationale or selected value for unresolved review", async () => {
   vi.mocked(fetch).mockImplementation(async (_input, options) => {
-    const body = JSON.parse(options!.body as string); return json({job_id: 7, discrepancy_id: evidence.discrepancy_id, request_id: body.request_id});
+    const body = JSON.parse(options!.body as string); return json(reviewDecision(body, evidence, 1));
   });
   mount(); edit("Reviewer name or label", "Local analyst"); save(); await screen.findByText(/Review saved/);
   expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]!.body as string)).toMatchObject({action: "unresolved", rationale: "", reviewer_label: "Local analyst", expected_revision: 0, expected_evidence_digest: evidence.evidence_digest});

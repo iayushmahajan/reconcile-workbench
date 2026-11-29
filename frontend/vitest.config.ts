@@ -6,5 +6,7 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
+    // Bound concurrent jsdom applications on large hosts and small CI runners.
+    maxWorkers: 4,
   },
 });

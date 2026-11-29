@@ -7,6 +7,8 @@ from app.intake.schemas import REQUIRED_COLUMNS, FieldRule, ImportOptions, Templ
 from app.records.schemas import CorrectionRequest
 from pydantic import ValidationError
 
+pytestmark = pytest.mark.no_database
+
 
 def test_canonical_field_order():
     fields = [

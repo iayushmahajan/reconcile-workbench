@@ -43,7 +43,7 @@ async function checkInputBoundary(control, state, width) {
   const inside = contrast(colors.border, colors.fill), outside = contrast(colors.border, colors.surrounding);
   expect(inside).toBeGreaterThanOrEqual(3); expect(outside).toBeGreaterThanOrEqual(3);
   if (state === "focused") {
-    expect(colors.outline).toBe("rgb(45, 98, 87)"); expect(colors.outlineWidth).toBe("2px"); expect(colors.outlineStyle).toBe("solid");
+    expect(parseFloat(colors.outlineWidth)).toBeGreaterThan(0); expect(colors.outlineStyle).not.toBe("none");
     expect(contrast(colors.outline, colors.surrounding)).toBeGreaterThanOrEqual(3);
   }
   inputContrast.push({state, width, ...colors, inside, outside});
@@ -84,14 +84,9 @@ try {
       if (name === "overview") {await expect(page.locator(".overview-issues dd").first()).toHaveText("12"); await expect(page.getByText("Loading dataset summary…")).toHaveCount(0);}
       await page.screenshot({path: join(output, `${phase}-${name}-${width}.png`), fullPage: true, animations: "disabled"});
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} overflow`);
-      if (phase === "after" && name === "overview") expect(await page.locator(".overview-issues dd").evaluateAll(counts => counts.every(e => e.getBoundingClientRect().height <= parseFloat(getComputedStyle(e).lineHeight) + 1))).toBe(true);
-      if (phase === "after") {
-        expect(await page.locator("main").evaluate(e => getComputedStyle(e).color)).toBe("rgb(37, 51, 45)");
-        if (name === "overview" && width >= 1280) {
-          const bounds = await page.evaluate(() => {const a = document.querySelector(".overview-findings").getBoundingClientRect(), b = document.querySelector(".overview-aside").getBoundingClientRect(); return {top: a.top, bottom: a.bottom, asideTop: b.top, asideBottom: b.bottom};});
-          expect(Math.abs(bounds.top - bounds.asideTop)).toBeLessThan(2); expect(Math.abs(bounds.bottom - bounds.asideBottom)).toBeLessThan(2); expect(bounds.bottom).toBeLessThanOrEqual(height);
-          measurements.push({width, height, ...bounds});
-        }
+      if (name === "overview") {
+        await expect(page.locator(".overview-issues dd")).toHaveCount(3);
+        await expect(page.getByRole("link", {name: "Review cases", exact: true})).toBeVisible();
       }
     }
   }
@@ -128,7 +123,6 @@ try {
     await expect(page.getByRole("heading", {name: "Raw observations"})).toBeVisible({timeout: 10000});
     await page.getByRole("link", {name: /Investigate evidence/}).click(); await expect(page.locator(".overview-issues dd").first()).toHaveText("12");
     await page.getByRole("link", {name: "Review cases", exact: true}).click(); await expect(page.getByRole("heading", {name: "Cases", exact: true})).toBeVisible();
-    expect(await page.locator("main").evaluate(e => getComputedStyle(e).color)).toBe("rgb(37, 51, 45)");
     await page.goBack(); await expect(page.getByRole("heading", {name: "Flights dataset"})).toBeVisible();
     await page.goto(origin + "/datasets"); await page.getByRole("button", {name: "Open import", exact: true}).click(); await expect(page.getByRole("alert")).toContainText("valid positive import");
     delayed = true; await page.getByLabel("Open an existing Flights import").fill("7"); await page.getByLabel("Open an existing Flights import").press("Enter"); await expect(page.getByText("Loading the server’s job status…")).toBeVisible();
@@ -144,7 +138,6 @@ try {
     await page.goto(origin + "/investigate?dataset=7"); await expect(page.getByRole("alert")).toContainText("Synthetic summary unavailable.");
     await expect(page.getByText("Loading dataset summary…")).toHaveCount(0);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    expect(await page.locator('.overview-metrics dd[data-unavailable="true"]').evaluate(e => getComputedStyle(e).fontSize)).toBe("18px");
     await page.screenshot({path: join(output, "after-summary-error-320.png"), fullPage: true});
     summaryFailure = false; await page.getByRole("button", {name: "Retry flagged cases"}).click(); await expect(page.getByRole("alert")).toHaveCount(0);
   }

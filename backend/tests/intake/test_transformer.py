@@ -1,4 +1,7 @@
 from app.intake.validation import transform_row
+import pytest
+
+pytestmark = pytest.mark.no_database
 
 
 def test_transform_row() -> None:

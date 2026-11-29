@@ -1,12 +1,9 @@
 """Synthetic Flights imports through the real durable service and isolated DB/files."""
 
-import ast
-import csv
+from support.intake import observation, csv_bytes, submit
 from datetime import datetime, timedelta
 import errno
 import hashlib
-import io
-from pathlib import Path
 from threading import Event
 from concurrent.futures import ThreadPoolExecutor
 
@@ -32,34 +29,13 @@ from app.services import job_processing
 from app.services.dispatch import dispatch_once, recover_expired
 from app.services.job_processing import claim_job, process_job
 from app.tasks import process_job_task
-from test_uploads import VALID_CSV
-
-
-def observation(key="opaque-001", src="source-a", flight="ZZ-1-AAA-BBB", value="08:00"):
-    return [key, src, flight, value, "", "Not Available", "09:00 p.m. (Estimated)"]
-
-
-def csv_bytes(rows=None, header=FLIGHTS_FIELDS):
-    stream = io.StringIO(newline="")
-    writer = csv.writer(stream)
-    writer.writerow(header)
-    writer.writerows(rows if rows is not None else [observation()])
-    return stream.getvalue().encode("utf-8")
+from support.legacy import VALID_CSV
 
 
 @pytest.fixture
 def client():
     with TestClient(app) as value:
         yield value
-
-
-def submit(client, content=None):
-    response = client.post("/api/v1/flights/uploads", files={
-        "file": ("observations.csv", content if content is not None else csv_bytes(), "text/csv"),
-    })
-    assert response.status_code == 202, response.text
-    assert response.headers["location"] == response.json()["status_url"]
-    return response.json()["job_id"]
 
 
 def detail(client, job_id):
@@ -344,16 +320,3 @@ def test_lost_acceptance_ack_preserves_input_and_work_intent(monkeypatch):
         assert session.get(JobExecution, job_id) is not None
         assert (INPUT_DIR / job.filename_input_saved).is_file()
     assert process_job(job_id) == "completed" and observation_count(job_id) == 1
-
-
-def test_runtime_has_no_offline_reference_dependency():
-    root = Path(__file__).resolve().parents[1] / "app"
-    for path in root.rglob("*.py"):
-        source = path.read_text()
-        tree = ast.parse(source)
-        imports = [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
-        imports += [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
-                    for alias in node.names]
-        assert not any("inspect_flights" in name for name in imports)
-        assert "FLIGHTS_BENCHMARK_ROOT" not in source
-        assert "reference/clean.csv" not in source

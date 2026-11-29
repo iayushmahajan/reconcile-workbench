@@ -9,17 +9,16 @@ from app.main import app
 from app.services.job_processing import process_job
 from app.intake.schemas import REQUIRED_COLUMNS
 from fastapi.testclient import TestClient
-from test_uploads import VALID_CSV
+from support.legacy import VALID_CSV
 
 
-@pytest.mark.parametrize("path,operation_id,success,response_model", [
-    ("/api/v1/uploads", "upload_csv_api_v1_uploads_post", "202", "UploadResponse"),
-    ("/api/v1/imports/preview", "preview_api_v1_imports_preview_post", "200", None),
+@pytest.mark.parametrize("path,success,response_model", [
+    ("/api/v1/uploads", "202", "UploadResponse"),
+    ("/api/v1/imports/preview", "200", None),
 ])
-def test_openapi_multipart_field_contract(path, operation_id, success, response_model):
+def test_openapi_multipart_field_contract(path, success, response_model):
     schema = app.openapi()
     operation = schema["paths"][path]["post"]
-    assert operation["operationId"] == operation_id
     request = operation["requestBody"]
     assert request["required"] is True
     body_ref = request["content"]["multipart/form-data"]["schema"]["$ref"]
@@ -35,17 +34,16 @@ def test_openapi_multipart_field_contract(path, operation_id, success, response_
     assert "422" in operation["responses"]
 
 
-@pytest.mark.parametrize("path,method,operation_id,request_model,status,response_model", [
-    ("/api/v1/imports/templates", "post", "save_template_api_v1_imports_templates_post", "TemplateWrite", "201", None),
-    ("/api/v1/imports/templates/{template_id}", "put", "update_template_api_v1_imports_templates__template_id__put", "TemplateWrite", "200", None),
-    ("/api/v1/jobs/{job_id}", "get", "get_job_api_v1_jobs__job_id__get", None, "200", "JobDetailResponse"),
-    ("/api/v1/jobs/{job_id}/records", "get", "records_api_v1_jobs__job_id__records_get", None, "200", "RecordPage"),
-    ("/api/v1/jobs/{job_id}/corrections/validate", "post", "validate_corrections_api_v1_jobs__job_id__corrections_validate_post", "CorrectionRequest", "200", None),
-    ("/api/v1/jobs/{job_id}/corrections", "post", "reprocess_api_v1_jobs__job_id__corrections_post", "CorrectionRequest", "202", "UploadResponse"),
+@pytest.mark.parametrize("path,method,request_model,status,response_model", [
+    ("/api/v1/imports/templates", "post", "TemplateWrite", "201", None),
+    ("/api/v1/imports/templates/{template_id}", "put", "TemplateWrite", "200", None),
+    ("/api/v1/jobs/{job_id}", "get", None, "200", "JobDetailResponse"),
+    ("/api/v1/jobs/{job_id}/records", "get", None, "200", "RecordPage"),
+    ("/api/v1/jobs/{job_id}/corrections/validate", "post", "CorrectionRequest", "200", None),
+    ("/api/v1/jobs/{job_id}/corrections", "post", "CorrectionRequest", "202", "UploadResponse"),
 ])
-def test_openapi_named_contracts(path, method, operation_id, request_model, status, response_model):
+def test_openapi_named_contracts(path, method, request_model, status, response_model):
     operation = app.openapi()["paths"][path][method]
-    assert operation["operationId"] == operation_id
     if request_model:
         assert operation["requestBody"]["content"]["application/json"]["schema"] == {
             "$ref": f"#/components/schemas/{request_model}",

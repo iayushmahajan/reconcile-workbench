@@ -15,7 +15,7 @@ from app.services.job_processing import process_job
 from app.tasks import process_job_task
 from fastapi.testclient import TestClient
 from sqlmodel import Session
-from test_uploads import VALID_CSV
+from support.legacy import VALID_CSV
 
 
 def submit(client):

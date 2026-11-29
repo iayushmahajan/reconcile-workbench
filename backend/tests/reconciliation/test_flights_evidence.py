@@ -1,5 +1,6 @@
 """Synthetic evidence semantics; no reference labels, persistence or AI required."""
 
+from support.evidence import row, investigate
 from dataclasses import asdict, replace
 from itertools import permutations
 import os
@@ -9,19 +10,16 @@ import sys
 
 import pytest
 
+pytestmark = pytest.mark.no_database
+
 from app.reconciliation import evidence as policy
 from app.reconciliation.evidence import compare_times, investigate_field, investigation_id
 from app.reconciliation.grouping import ObservationIssue, RawObservation, group_flights
 from app.reconciliation.normalization import normalize_time
 
 
-def row(key, src, value, *, position=2, job_id=1, flight="ZZ-1-AAA-BBB", issues=()):
-    return RawObservation(job_id, key, position, src, flight, value,
-                          "14:25", "14:25", "14:25", issues)
 
 
-def investigate(rows, field="sched_dep_time"):
-    return investigate_field(group_flights(rows).groups[0], field)
 
 
 def test_format_equivalence_is_one_traceable_candidate_and_not_a_queue_error():
@@ -172,7 +170,7 @@ from app.reconciliation.evidence import investigation_id
 print(investigation_id(1, 'ZZ-1-AAA-BBB', 'sched_dep_time'))
 """
     result = subprocess.run([sys.executable, "-B", "-c", code], cwd=tmp_path,
-                            env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
+                            env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2]),
                                  "PYTHONHASHSEED": "123"}, check=True, capture_output=True, text=True)
     assert result.stdout.strip() == expected.discrepancy_id
     assert investigation_id(1, "ZZ-2-AAA-BBB", "sched_dep_time") != expected.discrepancy_id

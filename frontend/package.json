@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "node scripts/run-e2e.mjs",
+    "test:browser": "node scripts/run-browser-checks.mjs",
     "test:foundation": "node scripts/verify-foundation.mjs"
   },
   "dependencies": {

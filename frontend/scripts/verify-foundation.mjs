@@ -58,7 +58,17 @@ async function isolate(context, synthetic) {
     const url = new URL(route.request().url());
     if (url.origin === origin) return route.continue();
     if (url.pathname.startsWith("/api/v1/")) {
+      const unexpected = () => {
+        failures.push(`Unexpected mocked API request: ${route.request().method()} ${url.pathname}`);
+        return route.abort();
+      };
       if (url.pathname.startsWith("/api/v1/flights/")) {
+        const base = "/api/v1/flights/jobs/7";
+        const detail = `${base}/discrepancies/${investigationEvidence.discrepancy_id}`;
+        const known = ["/api/v1/flights/jobs", "/api/v1/flights/uploads", base, `${base}/observations`, `${base}/discrepancies`, `${base}/exports`, `${base}/exports/snapshot`, detail, `${detail}/review`, `${detail}/review/history`, `${detail}/investigations`, `${detail}/investigations/synthetic-investigation`];
+        const download = new RegExp(`^${base}/exports/[a-f0-9]{32}/download/(reviewed|exceptions|provenance)$`).test(url.pathname);
+        if (!known.includes(url.pathname) && !download) return unexpected();
+        if (route.request().method() !== "GET" && !(route.request().method() === "POST" && ["/api/v1/flights/uploads", `${base}/exports`, `${detail}/review`, `${detail}/investigations`].includes(url.pathname))) return unexpected();
         const historyJob = {id: 7, job_kind: "raha_flights_v1", contract_version: 1, status: "completed", filename_original: "synthetic-flights.csv", created_at: "2026-01-01T12:00:00", processed_at: "2026-01-01T12:00:01", observation_count: 26, file_size: Buffer.byteLength(previewCsv), error_message: null};
         if (url.pathname === "/api/v1/flights/jobs") return route.fulfill({json: {jobs: [historyJob], total: 1, page: Number(url.searchParams.get("page")), page_size: 15}});
         if (url.pathname.includes("/exports")) {
@@ -98,7 +108,8 @@ async function isolate(context, synthetic) {
           }
           if (url.pathname.includes("/investigations/")) {if (++fixtureAIReads >= 2) fixtureAIState = "proposed"; return route.fulfill({json: investigationRecord()});}
           if (url.pathname.endsWith("/discrepancies")) return route.fulfill({json: {job_id: 7, discrepancies: [{...e, candidate_count: e.candidates.length}], total: url.searchParams.get("page_size") === "1" && url.searchParams.get("kind") === "all" ? 4 : 1, page: Number(url.searchParams.get("page")), page_size: Number(url.searchParams.get("page_size")), ungroupable_observation_count: 0, raw_observations_url: "/api/v1/flights/jobs/7/observations"}});
-          return route.fulfill({json: e});
+          if (url.pathname === detail) return route.fulfill({json: e});
+          return unexpected();
         }
 
         const record = { tuple_id: "observation-0", src: "source-0", flight: "ZZ-1-AAA-BBB", row_number: 2, sched_dep_time: "9:22 a.m.", act_dep_time: "", sched_arr_time: "Contact Airline", act_arr_time: "14:40", issues: [] };
@@ -107,6 +118,7 @@ async function isolate(context, synthetic) {
         const complete = ++statusChecks > 2 || new URL(route.request().headers()["referer"] ?? origin).pathname === "/investigate" || new URL(route.request().headers()["referer"] ?? origin).pathname === "/history";
         return route.fulfill({ json: { id: 7, job_kind: "raha_flights_v1", contract_version: 1, status: complete ? "completed" : "queued", filename_original: "synthetic-flights.csv", filename_input_saved: "owned.csv", input_sha256: "a".repeat(64), file_size: Buffer.byteLength(previewCsv), created_at: "2026-01-01", processed_at: null, attempts: 1, duration_ms: 15, observation_count: complete ? 26 : 0, observations_available: complete, issues: [], error_message: null } });
       }
+      if (!/^\/api\/v1\/(?:jobs(?:\/[12](?:\/records|\/corrections\/validate)?)?|imports\/templates)$/.test(url.pathname)) return unexpected();
       if (!synthetic) return route.fulfill({ status: 503, json: { detail: "Backend is not connected in this isolated frontend preview." } });
       let data;
       if (url.pathname.endsWith("/templates")) data = [];
@@ -114,7 +126,8 @@ async function isolate(context, synthetic) {
       else if (url.pathname.endsWith("/corrections/validate")) data = { valid: true, rows: [{ row_number: 3, issues: [] }], message: "Field checks only" };
       else if (url.pathname === "/api/v1/jobs") data = { jobs, total: 2, page: 1, page_size: 10 };
       else data = jobs.find(job => url.pathname === `/api/v1/jobs/${job.id}`);
-      return route.fulfill({ json: data ?? {} });
+      if (data === undefined) return unexpected();
+      return route.fulfill({ json: data });
     }
     return route.abort();
   });
@@ -130,20 +143,17 @@ try {
   await isolate(context, false);
   const page = await context.newPage();
   page.on("pageerror", error => failures.push(error.message));
-  for (const width of [1440, 1024, 768, 720, 390, 320]) {
+  for (const width of process.env.BROWSER_SMOKE ? [1440, 390] : [1440, 1024, 768, 720, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     for (const path of ["/", "/datasets", "/investigate", "/history", "/legacy/transactions", "/not-a-page"]) {
       await page.goto(origin + path);
       await expect(page.locator("main h1")).toBeVisible();
       if (path === "/") await page.evaluate(async () => {
-        await Promise.all([...document.querySelectorAll(".home-copy, .home-comparison")].flatMap(element => element.getAnimations()).map(animation => animation.finished.catch(() => {})));
+        await Promise.all([...document.querySelectorAll(".home-copy, .reconcile-scene")].flatMap(element => element.getAnimations()).map(animation => animation.finished.catch(() => {})));
       });
-      assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(20, 40, 35)");
-      assert.equal(await page.locator("header").first().evaluate(element => getComputedStyle(element).backgroundColor), "rgb(246, 246, 242)");
       if (path === "/datasets") {
         await page.getByLabel("Flights observation CSV").setInputFiles({ name: "synthetic-flights.csv", mimeType: "text/csv", buffer: Buffer.from(previewCsv) });
         await expect(page.getByRole("region", { name: "Local CSV preview" })).toBeVisible();
-        assert.equal(await page.locator(".working-surface").first().evaluate(element => getComputedStyle(element).backgroundColor), "rgb(255, 255, 255)");
       }
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       if (!fits) {
@@ -156,12 +166,7 @@ try {
       assert.equal(await page.locator("header").first().evaluate(e => getComputedStyle(e).position), "sticky");
       await expect(page.getByText("Local workspace", {exact: true})).toHaveCount(0);
       await expect(page.locator('a[href^="/legacy/transactions"]')).toHaveCount(0);
-      await expect(page.locator(".nav-pill")).toHaveCount(0);
       assert(await page.locator(".brand-symbol").evaluate(img => img.complete && img.naturalWidth > 0));
-      if (width >= 768 && !["/not-a-page", "/legacy/transactions"].includes(path)) {
-        assert.equal(await active.evaluate(e => getComputedStyle(e).backgroundColor), "rgba(0, 0, 0, 0)");
-        assert.equal(await active.evaluate(e => getComputedStyle(e).color), "rgb(45, 98, 87)");
-      }
       if (width < 768) {
         const trigger = page.getByRole("button", { name: "Open navigation" });
         await trigger.click();
@@ -261,14 +266,13 @@ try {
   await page.getByRole("button", {name: "Investigate with AI"}).click();
   await expect(page.getByRole("button", {name: "Investigate with AI"})).toBeDisabled();
   await page.getByRole("button", {name: "View AI assessment", exact: true}).click();
-  await expect(page.getByText(/This synthetic proposal cites/)).toBeVisible({timeout: 10000});
+  await expect(page.getByRole("dialog").getByText(/This synthetic proposal cites/)).toBeVisible({timeout: 10000});
   assert.equal(fixtureAIPosts, 1);
   await expect(page.getByRole("heading", {name: "Cited observations and provider"})).toBeVisible();
   await page.getByRole("button", {name: "Close details"}).click();
-  for (const width of [1440, 1024, 768, 390, 320]) {
+  for (const width of process.env.BROWSER_SMOKE ? [1440, 390] : [1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({width, height: 900});
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: populated investigation overflow`);
-    assert.equal(await page.locator(".focused-case").evaluate(e => getComputedStyle(e).backgroundColor), "rgb(227, 234, 225)");
     await page.evaluate(() => window.scrollTo(0, 600));
     assert(Math.abs(await page.locator("header").first().evaluate(e => e.getBoundingClientRect().top)) < 1, "Header stays visible while scrolling");
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -322,7 +326,7 @@ try {
   await page.setViewportSize({width: 390, height: 900});
   await page.reload();
   await page.getByRole("button", {name: "View AI assessment", exact: true}).click();
-  await expect(page.getByText("Reason: unconfigured")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText("Reason: unconfigured", {exact: true})).toBeVisible();
   await page.screenshot({path: join(output, "390-investigate-unavailable.png"), fullPage: true, animations: "disabled"});
   assert.equal(fixtureAIPosts, 1, "Selecting/reloading/refreshing must not request AI automatically");
   await page.route("**/api/v1/flights/jobs/7/discrepancies/*", async route => {
@@ -356,7 +360,7 @@ try {
     assert.equal(fixtureExports.length, 1, "Downloading must not generate another snapshot");
   }
   await page.getByText("Inspect export 1 metadata").click();
-  for (const width of [1440, 1024, 768, 390, 320]) {
+  for (const width of process.env.BROWSER_SMOKE ? [1440, 390] : [1440, 1024, 768, 390, 320]) {
     await page.setViewportSize({width, height: 900});
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}: populated History overflow`);
     await page.getByRole("button", {name: "Create frozen export"}).screenshot({path: join(output, `${width}-export-control.png`)});

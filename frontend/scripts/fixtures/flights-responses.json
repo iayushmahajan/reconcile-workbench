@@ -1,0 +1,165 @@
+{
+  "job": {
+    "id": 7,
+    "job_kind": "raha_flights_v1",
+    "contract_version": 1,
+    "status": "completed",
+    "filename_original": "synthetic.csv",
+    "filename_input_saved": "owned.csv",
+    "input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "file_size": 160,
+    "created_at": "2026-01-01T00:00:00",
+    "processed_at": "2026-01-01T00:00:00",
+    "attempts": 1,
+    "duration_ms": 15,
+    "observation_count": 7,
+    "observations_available": true,
+    "issues": [],
+    "error_message": null
+  },
+  "investigation": {
+    "id": "investigation-1",
+    "request_id": "test-request-1",
+    "job_id": 7,
+    "discrepancy_id": "fld_5091033d60784e12ab14e9b3f4e595a7e35a718325d15382a26916092c6b53b3",
+    "evidence_digest": "sha256:88dadf03b438f6c5fb6e28b4f5ea02fe737e79cf7e2661d7babdd97b9460d79f",
+    "status": "proposed",
+    "stored_status": "proposed",
+    "current": true,
+    "authoritative": false,
+    "recommendation": {
+      "recommendation": "propose",
+      "candidate_id": "cand_4facdae4144f7831a8aec0a24db4fd504fb508042d852a70918884ff42da4216",
+      "supporting_claim_ids": [
+        "claim_adeb9e2645e8afc5ca8f316884a519f8d4a01fa7f3f31747b5f13941e8dffdd3",
+        "claim_7d91eac150d17c0fa385f718aa329f21a9b175371605e341885dee03d26b3595"
+      ],
+      "contradicting_claim_ids": [
+        "claim_218df74f102f5d861423895376c9239f6ddd093f46d6d1bbc093be735ecc5edd"
+      ],
+      "explanation": "Synthetic model explanation, not ground truth.",
+      "uncertainty": "Sources may share errors."
+    },
+    "claim_references": [
+      {
+        "claim_id": "claim_adeb9e2645e8afc5ca8f316884a519f8d4a01fa7f3f31747b5f13941e8dffdd3",
+        "observation_id": "synthetic-0",
+        "source_id": "source-0"
+      },
+      {
+        "claim_id": "claim_7d91eac150d17c0fa385f718aa329f21a9b175371605e341885dee03d26b3595",
+        "observation_id": "synthetic-1",
+        "source_id": "source-1"
+      },
+      {
+        "claim_id": "claim_218df74f102f5d861423895376c9239f6ddd093f46d6d1bbc093be735ecc5edd",
+        "observation_id": "synthetic-2",
+        "source_id": "source-2"
+      },
+      {
+        "claim_id": "claim_a9d1f8ae81abb62819ab0511069d57064c14b6aaada5324803e475d32eda91d5",
+        "observation_id": "synthetic-3",
+        "source_id": "source-0"
+      },
+      {
+        "claim_id": "claim_d7d092cbebf250b0dbdd9b9469329b88e5c2f7093fb2a180ab33a5a996ce1e98",
+        "observation_id": "synthetic-4",
+        "source_id": "source-1"
+      },
+      {
+        "claim_id": "claim_0489b2c1b70d764dc94ac65ff16f849a0e7199744e8491e99a48348f7a25e06b",
+        "observation_id": "synthetic-5",
+        "source_id": "source-2"
+      },
+      {
+        "claim_id": "claim_5750a4e58fec9f0171ffaa5495dd0133c159f69c8ea148bcd25410bb9e9fb470",
+        "observation_id": "synthetic-6",
+        "source_id": "source-0"
+      }
+    ],
+    "provider": "https://fake.invalid/v1",
+    "model": "test-model",
+    "resolved_model": null,
+    "response_id": null,
+    "usage": {
+      "total_tokens": 80
+    },
+    "error_code": null,
+    "policy_version": "flight_investigation_v1",
+    "prompt_version": "flight_investigation_prompt_v1",
+    "schema_version": "flight_recommendation_v1",
+    "payload_sha256": null,
+    "input_bytes": null,
+    "attempt_number": 1,
+    "created_at": "2026-01-01T00:00:00",
+    "completed_at": "2026-01-01T00:00:00"
+  },
+  "decision": {
+    "id": "decision-1",
+    "request_id": "decision-request-1",
+    "job_id": 7,
+    "discrepancy_id": "fld_5091033d60784e12ab14e9b3f4e595a7e35a718325d15382a26916092c6b53b3",
+    "flight": "ZZ-1-AAA-BBB",
+    "field": "sched_dep_time",
+    "evidence_digest": "sha256:88dadf03b438f6c5fb6e28b4f5ea02fe737e79cf7e2661d7babdd97b9460d79f",
+    "revision": 1,
+    "action": "override",
+    "candidate_id": "cand_4facdae4144f7831a8aec0a24db4fd504fb508042d852a70918884ff42da4216",
+    "investigation_id": null,
+    "manual_value": null,
+    "resolution": {
+      "origin": "observed_candidate",
+      "canonical_clock": "09:22",
+      "precision": "minute",
+      "qualifiers": [],
+      "supporting_observation_ids": [
+        "synthetic-0",
+        "synthetic-1"
+      ],
+      "supporting_source_ids": [
+        "source-0",
+        "source-1"
+      ]
+    },
+    "rationale": "Reviewed supplied evidence.",
+    "reviewer_label": "Synthetic reviewer",
+    "policy_version": "flight_human_review_v1",
+    "normalization_policy": "flight_time_normalization_v1",
+    "detection_policy": "flight_discrepancy_v1",
+    "created_at": "2026-01-01T00:00:00"
+  },
+  "review": {
+    "job_id": 7,
+    "discrepancy_id": "fld_5091033d60784e12ab14e9b3f4e595a7e35a718325d15382a26916092c6b53b3",
+    "evidence_digest": "sha256:88dadf03b438f6c5fb6e28b4f5ea02fe737e79cf7e2661d7babdd97b9460d79f",
+    "state": "unreviewed",
+    "stale": false,
+    "revision": 0,
+    "decision": null,
+    "resolution": null,
+    "reviewer_identity_verified": false
+  },
+  "export": {
+    "id": "cccccccccccccccccccccccccccccccc",
+    "request_id": "request-export-1",
+    "job_id": 7,
+    "snapshot_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "policy_version": "flight_reviewed_export_v1",
+    "created_at": "2026-01-01T00:00:00",
+    "artifacts": {
+      "reviewed": {
+        "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "bytes": 3
+      },
+      "exceptions": {
+        "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "bytes": 3
+      },
+      "provenance": {
+        "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "bytes": 3
+      }
+    }
+  }
+}

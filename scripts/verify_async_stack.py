@@ -223,6 +223,7 @@ try:
             "PASS: missing output response, PostgreSQL history/search, and migrations",
             flush=True,
         )
+        # Smoke needs a fresh anomaly_demo.csv upload and an intact clean artifact.
         subprocess.run(
             [
                 sys.executable,

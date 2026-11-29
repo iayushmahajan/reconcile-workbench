@@ -72,7 +72,6 @@ try {
     const link = page.getByRole("table", {name: "Cases"}).getByRole("link").first(), href = await link.getAttribute("href");
     assert(href.includes("page=2") && href.includes("keep=yes"));
     await link.focus(); await page.keyboard.press("Enter"); await expect(page.getByRole("heading", {name: "Compare reported values"})).toBeVisible();
-    expect(await page.locator(".focused-case").evaluate(e => getComputedStyle(e).backgroundColor)).toBe("rgb(227, 234, 225)");
     await page.goBack(); await expect(page.getByText("Page 2 · 31 matching cases")).toBeVisible(); await page.goForward(); await expect(page).toHaveURL(/discrepancy=synthetic-case-15/);
     await page.goto(origin + href); await expect(page.getByRole("heading", {name: "Compare reported values"})).toBeVisible();
     await page.getByRole("link", {name: "Back to cases", exact: true}).click(); await expect(page.getByText("Page 2 · 31 matching cases")).toBeVisible();

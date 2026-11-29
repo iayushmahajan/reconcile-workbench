@@ -2,7 +2,6 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import csv
-from datetime import datetime
 import hashlib
 import io
 import json
@@ -19,13 +18,13 @@ from sqlmodel import Session, select
 
 from app.core.db import engine
 from app.main import app
-from app.models.processing_job import FlightInvestigation, FlightObservation, FlightReviewDecision, FlightReviewedExport
+from app.models.processing_job import FlightObservation, FlightReviewDecision, FlightReviewedExport
 from app.reconciliation import ai, review, reviewed_exports as exports
 from app.reconciliation.review import ReviewRequest
 from app.services.job_processing import process_job
-from test_flight_investigations import configured, install_provider, abstention
-from test_flights_discrepancy_api import dataset
-from test_flights_intake import csv_bytes, observation, submit
+from support.providers import configured, install_provider, abstention
+from support.datasets import dataset
+from support.intake import csv_bytes, observation, submit
 
 
 @pytest.fixture(autouse=True)
@@ -451,7 +450,7 @@ def test_0006_upgrade_preserves_legacy_flights_ai_and_enforces_new_constraints(t
     from alembic.config import Config
     from sqlalchemy import create_engine, inspect
     isolated = create_engine(f'sqlite:///{tmp_path}/review-migration.db')
-    config = Config(str(Path(__file__).resolve().parents[1] / 'alembic.ini'))
+    config = Config(str(Path(__file__).resolve().parents[2] / 'alembic.ini'))
     with isolated.connect() as connection:
         connection.exec_driver_sql('PRAGMA foreign_keys=ON')
         connection.commit()

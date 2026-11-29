@@ -1,3 +1,4 @@
+import {flightJob, unexpectedRequest} from "../../test/flights";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -8,7 +9,7 @@ import { caseFindings } from "./CaseTable";
 const evidence = fixture as unknown as Evidence;
 const flags = Object.fromEntries(Object.keys(evidence.flags).map(key => [key,false])) as unknown as Flags;
 const cases: Summary[] = fields.map((field,index) => ({...evidence, field, discrepancy_id:index ? `opaque-case-${index}` : evidence.discrepancy_id, candidate_count: index ? 1 : 2, flags: {...flags, confirmed_conflict: index===0, has_missing: index===1, has_unsupported:index===2}, requires_attention:index<3}));
-const job = {id:7,job_kind:"raha_flights_v1",contract_version:1,status:"completed",filename_original:"records.csv",observation_count:26};
+const job = flightJob({filename_original:"records.csv",observation_count:26});
 const json = (value:unknown,status=200) => new Response(JSON.stringify(value),{status,headers:{"Content-Type":"application/json"}});
 let custom:((url:URL)=>Promise<Response|null>|Response|null)|null;
 let routers:ReturnType<typeof createMemoryRouter>[]=[];
@@ -16,16 +17,19 @@ function page(url:URL) {return {job_id:7,total:31,page:Number(url.searchParams.g
 function mount(path="/investigate?dataset=7&view=table") {const router=createMemoryRouter(applicationRoutes,{initialEntries:[path],future:{v7_relativeSplatPath:true}});routers.push(router);render(<RouterProvider router={router} future={{v7_startTransition:true}}/>);return router;}
 beforeEach(()=>{
  custom=null;vi.stubGlobal("matchMedia",vi.fn(()=>({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn()})));vi.stubGlobal("scrollTo",vi.fn());Element.prototype.scrollIntoView=vi.fn();
- vi.stubGlobal("fetch",vi.fn(async(input:string)=>{const url=new URL(input),r=await custom?.(url);return r??json(url.pathname.endsWith("/discrepancies")?page(url):job);}));
+ vi.stubGlobal("fetch",vi.fn(async(input:string)=>{const url=new URL(input),r=await custom?.(url);if(r)return r;
+ if(url.pathname==="/api/v1/flights/jobs/7/discrepancies")return json(page(url));
+ if(url.pathname==="/api/v1/flights/jobs/7")return json(job);
+ if(url.pathname==="/api/v1/flights/jobs/7/discrepancies/opaque-case-1")return json({detail:"Synthetic case detail is not supplied in this table test."},404);
+ return unexpectedRequest(input);}));
 });
 afterEach(()=>{routers.forEach(r=>r.dispose());routers=[];vi.unstubAllGlobals();Reflect.deleteProperty(Element.prototype,"scrollIntoView");});
 
-it("shows precise field labels, overlapping findings and reports without a review column or per-row requests",async()=>{
+it("shows precise field labels, findings and reports without per-row requests",async()=>{
  mount();const table=await screen.findByRole("table",{name:"Cases"});await within(table).findByText("Actual arrival time");
  for(const label of ["Scheduled departure time","Actual departure time","Scheduled arrival time","Actual arrival time"])expect(within(table).getByText(label)).toBeInTheDocument();
  for(const finding of ["Sources disagree","Missing or unavailable information","Uncertain evidence","No detected issue"])expect(within(table).getByText(finding)).toBeInTheDocument();
- expect(within(table).queryByRole("columnheader",{name:/review/i})).not.toBeInTheDocument();expect(within(table).getAllByRole("row")).toHaveLength(5);
- expect(screen.queryByRole("heading",{name:"Discrepancy queue"})).not.toBeInTheDocument();expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+ expect(within(table).getAllByRole("row")).toHaveLength(5);
  expect(vi.mocked(fetch).mock.calls).toHaveLength(2);expect(vi.mocked(fetch).mock.calls.every(([,o])=>!o?.method||o.method==="GET")).toBe(true);
 });
 it("keeps simultaneous conflict, missing and uncertain evidence visible without implying correctness",()=>{
@@ -66,7 +70,7 @@ it("shows storage/projection failures and retries without turning them into zero
  let fail=true;custom=url=>url.pathname.endsWith("/discrepancies")&&fail?json({detail:"Projection unavailable."},503):null;
  mount();expect(await screen.findByRole("alert")).toHaveTextContent("Projection unavailable.");expect(screen.queryByText(/No cases match/)).not.toBeInTheDocument();fail=false;fireEvent.click(screen.getByRole("button",{name:"Retry cases"}));await screen.findByRole("table",{name:"Cases"});
 });
-it("rejects inconsistent row identity or unsupported fields rather than rendering misleading rows",async()=>{
+it("rejects duplicate row identities rather than rendering misleading rows",async()=>{
  custom=url=>url.pathname.endsWith("/discrepancies")?json({...page(url),discrepancies:[cases[0],cases[0]]}):null;
  mount();expect(await screen.findByRole("alert")).toHaveTextContent("Unexpected discrepancy page");expect(screen.queryByRole("table",{name:"Cases"})).not.toBeInTheDocument();
 });

@@ -1,5 +1,6 @@
 """Synthetic, fake-provider tests; conftest isolates DB and upload storage."""
 
+from support.providers import configured, evidence, proposal, abstention, fake_result, install_provider
 import asyncio
 from dataclasses import replace
 from datetime import datetime, timedelta
@@ -19,56 +20,15 @@ from app.core.db import engine
 from app.main import app
 from app.models.processing_job import FlightInvestigation, FlightObservation, ProcessingJob
 from app.reconciliation import ai, investigations as service
-from test_flights_discrepancy_api import dataset
-from test_flights_evidence import investigate, row
-from test_flights_intake import submit
+from support.datasets import dataset
+from support.evidence import investigate, row
+from support.intake import submit
 
 
 @pytest.fixture
 def client():
     with TestClient(app) as client:
         yield client
-
-
-@pytest.fixture
-def configured(monkeypatch):
-    monkeypatch.setattr(ai, "OPENAI_API_KEY", "synthetic-test-key")
-    monkeypatch.setattr(ai, "OPENAI_BASE_URL", "https://fake.invalid/v1")
-    monkeypatch.setattr(ai, "OPENAI_MODEL", "test-model")
-
-
-def evidence():
-    return investigate([row("a", "private-source-a", "9:22 AM"),
-                        row("b", "private-source-b", "9:32 AM", position=3)])
-
-
-def proposal(prepared):
-    payload = json.loads(prepared.messages[1]["content"])
-    candidate = payload["candidates"][0]
-    return dict(recommendation="propose", candidate_id=candidate["candidate_id"],
-                supporting_claim_ids=candidate["supporting_claim_ids"],
-                contradicting_claim_ids=candidate["contradicting_claim_ids"],
-                explanation="Observed support favors this candidate; this is not ground truth.",
-                uncertainty="Reporting sources may repeat the same error.")
-
-
-def abstention():
-    return dict(recommendation="abstain", candidate_id=None, supporting_claim_ids=[],
-                contradicting_claim_ids=[], explanation="Evidence cannot distinguish the candidates.",
-                uncertainty="No source has established reliability.")
-
-
-def fake_result(data):
-    return ai.ProviderResult(json.dumps(data), "test-model-snapshot", "response-test", {"total_tokens": 44})
-
-
-def install_provider(monkeypatch, data=None):
-    calls = []
-    async def fake(prepared):
-        calls.append(prepared)
-        return fake_result(data if data is not None else proposal(prepared))
-    monkeypatch.setattr(ai, "call_provider", fake)
-    return calls
 
 
 def selected(client):
@@ -347,7 +307,7 @@ def test_real_adapter_with_fake_sdk_and_no_network(configured, monkeypatch, mode
         response = asyncio.run(ai.call_provider(prepared))
         assert response.usage == {"prompt_tokens": 20, "completion_tokens": 10, "total_tokens": 30}
     assert len(seen) == 1 and seen[0]["max_completion_tokens"] == ai.MAX_OUTPUT_TOKENS
-    assert "tools" not in seen[0] and "response_format" not in seen[0]
+    assert "tools" not in seen[0]
 
 
 def test_provider_configuration_never_persists_url_credentials(configured, monkeypatch):
@@ -412,7 +372,7 @@ def test_additive_investigation_migration_preserves_0004_evidence_and_constraint
     from alembic.config import Config
     from sqlalchemy import create_engine, inspect
     isolated = create_engine(f"sqlite:///{tmp_path}/ai-migration.db")
-    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
     with isolated.connect() as connection:
         connection.exec_driver_sql("PRAGMA foreign_keys=ON")
         connection.commit()

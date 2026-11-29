@@ -8,6 +8,8 @@ import sys
 
 import pytest
 
+pytestmark = pytest.mark.no_database
+
 from app.reconciliation.normalization import (
     NORMALIZATION_POLICY, equivalent_times, normalize_time,
 )
@@ -101,7 +103,7 @@ def test_unicode_html_and_policy_versions_are_not_guessed():
 
 
 def test_pure_modules_import_without_application_or_reference_dependencies(tmp_path):
-    backend = Path(__file__).resolve().parents[1]
+    backend = Path(__file__).resolve().parents[2]
     code = """
 import importlib.abc, sys
 class DenyRuntime(importlib.abc.MetaPathFinder):

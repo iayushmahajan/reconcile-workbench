@@ -1,4 +1,7 @@
 from app.intake.validation import validate_csv_columns, validate_row
+import pytest
+
+pytestmark = pytest.mark.no_database
 
 VALID_COLUMNS = [
     "customer_id",

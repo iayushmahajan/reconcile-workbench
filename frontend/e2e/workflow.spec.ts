@@ -92,7 +92,7 @@ test("mobile layout has no horizontal page overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/legacy/transactions");
   await expect(
-    page.getByRole("heading", { name: /File Intake/ }),
+    page.getByRole("heading", { name: "Legacy transaction workspace", exact: true }),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -211,7 +211,7 @@ test("job navigation requires discarding drafts and submitted corrections leave 
   await page.getByRole("button", { name: "Upload and Analyze CSV", exact: true }).click();
   await expect(page.getByText("50.0% invalid")).toBeVisible({ timeout: 20000 });
   const parent = new URL(page.url()).searchParams.get("job")!;
-  const accepted = await request.post("http://127.0.0.1:8011/api/v1/uploads", {
+  const accepted = await request.post(`${process.env.E2E_API_URL}/api/v1/uploads`, {
     multipart: { file: { name: "draft-target.csv", mimeType: "text/csv", buffer: Buffer.from([header, good].join("\n")) } },
   });
   expect(accepted.status()).toBe(202);

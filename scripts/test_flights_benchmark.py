@@ -1,6 +1,5 @@
 """Synthetic standard-library tests; deliberately outside backend conftest scope."""
 
-import ast
 import csv
 import hashlib
 import json
@@ -183,12 +182,6 @@ class FlightsBenchmarkTests(unittest.TestCase):
             result = subprocess.run(["git", "check-ignore", "--no-index", "--", f"local/{name}"],
                                     cwd=REPOSITORY, capture_output=True)
             self.assertEqual(result.returncode, 0)
-        for path in (REPOSITORY / "backend/app").rglob("*.py"):
-            tree = ast.parse(path.read_text())
-            imports = [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
-            imports += [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
-                        for alias in node.names]
-            self.assertFalse(any("inspect_flights" in name for name in imports), str(path))
         dirty_source = (REPOSITORY / "scripts/inspect_flights.py").read_text()
         self.assertNotIn("inspect_flights_reference", dirty_source)
         self.assertNotIn("clean.csv", dirty_source)

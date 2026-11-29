@@ -1,3 +1,4 @@
+import {unexpectedRequest} from "../../test/flights";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -30,7 +31,8 @@ beforeEach(() => {
       return json({ job_id: 7, page, page_size: 25, total: 26, observations: [{ ...observation, tuple_id: `opaque-${page}`, row_number: page + 1 }] });
     }
     if (url.pathname.endsWith("/uploads")) return json({ job_id: 7, status: "queued", message: "Accepted", status_url: "/api/v1/flights/jobs/7" }, 202);
-    return json(job);
+    if (url.pathname === "/api/v1/flights/jobs/7") return json(job);
+    return unexpectedRequest(input);
   }));
 });
 afterEach(() => { routers.forEach(router => router.dispose()); routers = []; vi.useRealTimers(); vi.unstubAllGlobals(); Reflect.deleteProperty(Element.prototype, "scrollIntoView"); });

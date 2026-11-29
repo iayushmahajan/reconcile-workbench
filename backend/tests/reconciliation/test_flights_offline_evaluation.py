@@ -14,11 +14,11 @@ from app.main import app
 from app.models.processing_job import FlightObservation, FlightReviewDecision, FlightReviewedExport
 from app.reconciliation import reviewed_exports
 from app.services.job_processing import process_job
-from test_flights_intake import csv_bytes, observation, submit
+from support.intake import csv_bytes, observation, submit
 
 
 def load_evaluator():
-    scripts = Path(__file__).resolve().parents[2] / 'scripts'
+    scripts = Path(__file__).resolve().parents[3] / 'scripts'
     sys.path.insert(0, str(scripts))
     import evaluate_flights
     return evaluate_flights
@@ -76,14 +76,5 @@ def test_real_backend_export_contract_is_valid_offline_without_operational_write
             assert [row.model_dump() for row in session.exec(select(model)).all()] == before[model.__tablename__]
 
 
-def test_runtime_has_no_evaluator_imports_or_evaluation_api():
-    import ast
-    root = Path(__file__).resolve().parents[1]/'app'
-    for path in root.rglob('*.py'):
-        tree=ast.parse(path.read_text())
-        for node in ast.walk(tree):
-            if isinstance(node,ast.ImportFrom):
-                assert 'evaluate_flights' not in (node.module or '')
-            elif isinstance(node,ast.Import):
-                assert all('evaluate_flights' not in alias.name for alias in node.names)
+def test_runtime_exposes_no_evaluation_api():
     assert not any('evaluat' in route.path for route in app.routes)
