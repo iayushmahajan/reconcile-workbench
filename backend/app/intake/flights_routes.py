@@ -17,6 +17,7 @@ from app.intake.flights import (
 from app.jobs.schemas import JobStatus, UploadResponse
 from app.jobs.service import create_job, get_job_or_404
 from app.models.processing_job import FlightObservation, JobAnalysis, JobExecution, JobImport, ProcessingJob
+from app.reconciliation.readiness import ReconciliationReadiness, readiness_for_jobs
 from app.utils.file_io import save_upload_file
 
 router = APIRouter(prefix="/api/v1/flights", tags=["flights"])
@@ -39,6 +40,7 @@ class FlightsJobResponse(BaseModel):
     observations_available: bool
     issues: list[IntakeIssue]
     error_message: str | None
+    reconciliation_readiness: ReconciliationReadiness
 
 
 class FlightObservationPage(BaseModel):
@@ -92,6 +94,7 @@ class FlightsJobSummary(BaseModel):
     file_size: int | None
     observation_count: int
     error_message: str | None
+    reconciliation_readiness: ReconciliationReadiness
 
 
 class FlightsJobPage(BaseModel):
@@ -120,6 +123,7 @@ def list_flights_jobs(
             .where(*filters).order_by(ProcessingJob.created_at.desc(), ProcessingJob.id.desc())
             .offset((page - 1) * page_size).limit(page_size)
         ).all()
+        readiness = readiness_for_jobs(session, [job for job, _, _ in rows])
     except SQLAlchemyError as error:
         raise HTTPException(503, "Flights history storage is unavailable.") from error
     return FlightsJobPage(jobs=[FlightsJobSummary(
@@ -129,6 +133,7 @@ def list_flights_jobs(
         processed_at=job.processed_at if job.status in {"completed", "failed"} else None,
         file_size=metrics.file_size if metrics else None, observation_count=job.total_rows,
         error_message=job.error_message,
+        reconciliation_readiness=readiness[job.id],
     ) for job, metadata, metrics in rows], total=total, page=page, page_size=page_size)
 
 
@@ -143,6 +148,7 @@ def get_flights_job(job_id: int, session: Session = Depends(get_session)):
         file_size=metrics.file_size, duration_ms=metrics.duration_ms,
         attempts=execution.attempts, observation_count=job.total_rows,
         observations_available=job.status == "completed", issues=metadata.issues,
+        reconciliation_readiness=readiness_for_jobs(session, [job])[job.id],
     ).model_copy(update={
         "processed_at": job.processed_at if job.status in {"completed", "failed"} else None,
     })

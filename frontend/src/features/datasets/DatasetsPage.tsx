@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, ApiError, apiMessage as failure } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { type AcceptedUpload, FLIGHT_FIELDS, type FlightsJob, type LocalPreview, type ObservationPage, PAGE_SIZE, POLL_INTERVAL, MAX_POLLS, localPreview, validJobId } from "./flights";
+import { type AcceptedUpload, FLIGHT_FIELDS, type FlightsJob, type LocalPreview, type ObservationPage, PAGE_SIZE, POLL_INTERVAL, MAX_POLLS, localPreview, validJobId, canReconcile, readinessMessage } from "./flights";
 import "../../styles/datasets-overview.css";
 
 function RawCell({ value }: { value: string }) {
@@ -92,7 +92,8 @@ function DatasetJob({ id, recordsOnly = false }: { id: number; recordsOnly?: boo
 
       {job.status === "completed" && job.observations_available && <div className="surface-section">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4"><div><h3 className="text-lg font-semibold">Raw observations</h3><p className="mt-1 text-sm text-muted-foreground">Original decoded strings. ∅ marks an empty string.</p></div>
-          <Button asChild variant="accent"><Link to={`/investigate?dataset=${id}`}>Investigate evidence <span aria-hidden="true">↗</span></Link></Button></div>
+          {canReconcile(job) && <Button asChild variant="accent"><Link to={`/investigate?dataset=${id}`}>Investigate evidence <span aria-hidden="true">↗</span></Link></Button>}</div>
+        {!canReconcile(job) && <div role="alert" className="mb-4"><h3 className="font-semibold">Reconciliation unavailable</h3><p className="mt-2 text-sm">{readinessMessage(job)}</p><Button variant="outline" className="mt-3" onClick={() => setRefresh(value => value + 1)}>Refresh readiness</Button></div>}
         <p className="mb-4 text-xs text-muted-foreground">Review evidence before approving values.</p>
         {observationError ? <div role="alert"><p className="notice-error">{observationError}</p><Button className="mt-3" variant="outline" onClick={() => setObservationRetry(value => value + 1)}>Retry observations</Button></div> : !observations ? <p role="status">Loading persisted observations…</p> : <>
           <div className="table-scroll" tabIndex={0} role="region" aria-label="Persisted observations table"><table className="flight-table"><caption className="sr-only">Persisted source observations for import {id}</caption><thead><tr><th scope="col">Record</th>{FLIGHT_FIELDS.map(field => <th scope="col" key={field}>{field}</th>)}<th scope="col">Issues</th></tr></thead><tbody>{observations.observations.map(row => <tr key={row.tuple_id}><td>{row.row_number}</td>{FLIGHT_FIELDS.map(field => <td key={field}><RawCell value={row[field]} /></td>)}<td>{row.issues.length ? row.issues.map(issue => issue.message).join("; ") : "None"}</td></tr>)}</tbody></table></div>

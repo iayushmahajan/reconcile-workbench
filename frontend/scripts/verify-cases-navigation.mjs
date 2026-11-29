@@ -18,7 +18,7 @@ const fixture = JSON.parse(await readFile(new URL("./fixtures/investigation.json
 const fields = ["sched_dep_time", "act_dep_time", "sched_arr_time", "act_arr_time"];
 const rows = Array.from({length: 31}, (_, i) => ({...fixture, discrepancy_id: i ? `synthetic-case-${i}` : fixture.discrepancy_id, flight: `ZZ-${1000 + i}-AAA-BBB`, field: fields[i % 4], candidate_count: 2, requires_attention: i % 4 !== 3,
   flags: Object.fromEntries(Object.keys(fixture.flags).map(key => [key, key === "confirmed_conflict" && i % 4 === 0 || key === "has_missing" && i % 4 === 1 || key === "has_unsupported" && i % 4 === 2]))}));
-const job = {id: 7, job_kind: "raha_flights_v1", contract_version: 1, status: "completed", filename_original: "source-reports.csv", observation_count: 37};
+const job = {id: 7, job_kind: "raha_flights_v1", reconciliation_readiness: {status: "ready", reason: null, message: null}, contract_version: 1, status: "completed", filename_original: "source-reports.csv", observation_count: 37};
 const requests = [], errors = [], unexpected = [], checks = [];
 let browser, mode = "populated", release;
 try {

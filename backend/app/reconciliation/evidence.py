@@ -22,6 +22,10 @@ class EvidenceLimitError(ValueError):
     pass
 
 
+class ClaimLimitError(EvidenceLimitError):
+    pass
+
+
 @dataclass(frozen=True)
 class FieldClaim:
     tuple_id: str
@@ -140,7 +144,7 @@ def investigate_field(group: FlightGroup, field: TimeField) -> FieldEvidence:
     if field not in TIME_FIELDS or not group.observations:
         raise ValueError("A supported field and nonempty flight group are required.")
     if len(group.observations) > MAX_FIELD_CLAIMS:
-        raise EvidenceLimitError("Flight field exceeds the complete-evidence claim limit.")
+        raise ClaimLimitError("Flight field exceeds the complete-evidence claim limit.")
     claims = []
     for item in group.observations:
         row = item.raw

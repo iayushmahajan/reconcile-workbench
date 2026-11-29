@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { applicationRoutes } from "../../routes";
 import { FLIGHT_FIELDS, localPreview, MAX_POLLS, type FlightsJob, POLL_INTERVAL } from "./flights";
 
-const job: FlightsJob = { id: 7, job_kind: "raha_flights_v1", contract_version: 1, status: "completed",
+const job: FlightsJob = { id: 7, job_kind: "raha_flights_v1", reconciliation_readiness: {status: "ready", reason: null, message: null}, contract_version: 1, status: "completed",
   filename_original: "observations.csv", filename_input_saved: "owned.csv", input_sha256: "a".repeat(64), file_size: 160,
   created_at: "2026-01-01", processed_at: "2026-01-01", attempts: 1, duration_ms: 15, observation_count: 26,
   observations_available: true, issues: [], error_message: null };
@@ -36,6 +36,19 @@ beforeEach(() => {
   }));
 });
 afterEach(() => { routers.forEach(router => router.dispose()); routers = []; vi.useRealTimers(); vi.unstubAllGlobals(); Reflect.deleteProperty(Element.prototype, "scrollIntoView"); });
+
+it.each(["blocked", "missing"])("preserves completed source access without offering investigation when readiness is %s", async state => {
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation((input, options) => new URL(String(input)).pathname === "/api/v1/flights/jobs/7"
+    ? Promise.resolve(json({...job, reconciliation_readiness: state === "blocked" ? {status: "blocked", reason: "observation_limit", message: "Import smaller datasets, keeping each flight's source records together."} : undefined}))
+    : original(input, options));
+  mount("/datasets?dataset=7");
+  await screen.findByRole("heading", {name: "Raw observations"});
+  expect(await screen.findByRole("region", {name: "Persisted observations table"})).toHaveTextContent("source-A");
+  expect(screen.getByRole("alert")).toHaveTextContent(state === "blocked" ? "Import smaller datasets" : "Reconciliation readiness is unavailable");
+  expect(screen.queryByRole("link", {name: /Investigate evidence/})).not.toBeInTheDocument();
+  expect(screen.getByRole("button", {name: "Refresh readiness"})).toBeEnabled();
+});
 
 it("shows the supported schema and bounded raw local preview without legacy or automatic API requests", async () => {
   mount();

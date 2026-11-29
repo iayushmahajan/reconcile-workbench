@@ -2,6 +2,14 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { expect, it, vi } from "vitest";
 import {scenario, evidence, id, path, summary, job, emptyReview, json, mount, postCalls, closeDetails, openControls, openSources, ready, reviewer, rationale} from "./test-support";
 
+it.each(["overview", "table", "case"])("does not load reconciliation or review from a direct %s URL for a blocked dataset", async view => {
+  scenario.custom = url => url.pathname === "/api/v1/flights/jobs/7" ? json({...job, reconciliation_readiness: {status: "blocked", reason: "flight_observation_limit", message: "This flight exceeds the 250 observation limit. Source records are preserved."}}) : null;
+  mount(`/investigate?dataset=7&view=${view}&discrepancy=${view === "case" ? id : ""}`);
+  expect(await screen.findByRole("alert")).toHaveTextContent("250 observation limit");
+  expect(screen.getByRole("link", {name: "View source records"})).toHaveAttribute("href", "/datasets?dataset=7&view=records");
+  expect(vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(["/api/v1/flights/jobs/7"]);
+});
+
 it("opens missing/invalid context without fetching and accepts a durable Flights import ID", async () => {
   const {router} = mount("/investigate?dataset=bad&job=1");
   expect(screen.getByRole("alert")).toHaveTextContent("identifier is invalid"); expect(fetch).not.toHaveBeenCalled();

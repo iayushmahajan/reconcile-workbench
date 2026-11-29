@@ -82,6 +82,9 @@ system is implemented: keep write/export/cost-incurring endpoints local.
 
 ## Safe verification
 
+See [the testing guide](TESTING.md) for test ownership, isolated browser/PostgreSQL commands,
+current known regressions and the complete verification sequence.
+
 Python dependency setup, if needed:
 
 ```bash
@@ -96,24 +99,27 @@ timeout 180s env PYTHONDONTWRITEBYTECODE=1 backend/.venv/bin/python -m pytest -p
 python3 -B -m unittest discover -s scripts -p 'test_flights_*.py' -q
 pnpm --dir frontend test
 pnpm --dir frontend build
-PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/path/to/existing/chromium pnpm --dir frontend test:foundation
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/path/to/existing/chromium pnpm --dir frontend test:browser
 bash -n scripts/reconcile.sh
 git diff --check
 ```
 
 Backend `conftest.py` sets a new temporary SQLite database/storage, memory transport and empty AI
 key **before imports**; its schema creation/drop/migration affects only that state. It deliberately
-overrides a supplied `DATABASE_URL`, so this suite is not a PostgreSQL concurrency test. TestClient
+overrides a supplied `DATABASE_URL`; the ordinary run is not a PostgreSQL concurrency test.
+The dedicated PostgreSQL verifier requires ownership proof and a fresh empty database, as
+described in the testing guide. TestClient
 can stall in a restricted sandbox; use a bounded approved rerun with the same isolated fixtures,
 optionally `-o faulthandler_timeout=45`, and report timeouts as failures of that run.
 The standalone script tests use synthetic external temporary files without app startup.
 The foundation harness starts its own temporary Vite/Chromium, intercepts synthetic APIs and
 closes only its own processes. Its outputs stay under `/tmp`, not in the product gallery.
 
-`pnpm --dir frontend test:e2e` and `scripts/verify_async_stack.py` are **state-changing integration
-checks**, not routine read-only checks: they create services/resources, can occupy API port 8011,
-and exercise worker death/broker loss before removing their owned resources. Inspect them and
-prove isolation before separately authorizing execution. No normal API startup is needed for
+`pnpm --dir frontend test:e2e` is a **state-changing integration check** using newly owned
+temporary SQLite/files, dynamic loopback ports and labelled Redis. It does not adopt an existing
+API or development database. The separate `scripts/verify_async_stack.py` creates a Compose stack,
+can build images and exercises worker death/broker loss before removing its owned resources.
+Inspect infrastructure requirements and prove isolation before execution. No normal API startup is needed for
 ordinary isolated unit/API tests. Current results are in [validation](VALIDATION.md).
 
 ## Migration, backup and recovery gate

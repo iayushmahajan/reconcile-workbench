@@ -46,7 +46,7 @@ def test_history_flights_only_order_pagination_status_and_readonly(client):
     assert row['observation_count'] == 1 and row['file_size'] > 0 and row['processed_at']
     assert 'filename_input_saved' not in row and 'input_sha256' not in row
     assert all(not s.lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE', 'ALTER')) for s in statements)
-    assert len(statements) <= 6  # Count + bounded outer-join per request, no related-row N+1.
+    assert len(statements) <= 8  # Count + join; one batch readiness query for each page with completed jobs.
 
 @pytest.mark.parametrize('query', ['page=0', 'page_size=101', 'status=approved'])
 def test_history_bounds(client, query):

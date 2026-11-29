@@ -9,8 +9,12 @@ pnpm install --frozen-lockfile
 pnpm dev
 pnpm test
 pnpm build
-pnpm exec playwright install chromium
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/path/to/existing/chromium pnpm test:browser
 pnpm test:e2e
 ```
 
-`VITE_API_BASE_URL` configures the API. Browser tests require `backend/.venv`, Docker and the Chromium Playwright browser. The runner starts a disposable Redis container plus API, Celery worker and dispatcher processes with temporary SQLite/storage. Ports 8011 and 5174 must be free. No AI key is required. Shared types live in `src/types/jobs.ts`; `src/lib/api.ts` centralizes HTTP configuration. Papa Parse handles quoted multiline CSV previews.
+See the [testing guide](../docs/TESTING.md) for test groups, known regressions and full commands.
+
+`test:browser` uses intercepted fictional APIs and an existing Chromium browser; it needs no backend or Docker. `test:e2e` uses real persistence and additionally requires `backend/.venv`, Docker and cached `redis:7-alpine`. Its runner starts only owned Redis/API/worker/dispatcher processes with temporary SQLite/storage and dynamic loopback ports. Neither command installs dependencies or pulls images. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` for either command when using an existing system browser. No AI key is required.
+
+`VITE_API_BASE_URL` configures the application API. Shared types live in `src/types/jobs.ts`; `src/lib/api.ts` centralizes HTTP configuration. Papa Parse handles quoted multiline CSV previews.

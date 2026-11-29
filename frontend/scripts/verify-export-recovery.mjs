@@ -24,7 +24,7 @@ const server = createServer(async (req, res) => {
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const digest = `sha256:${"b".repeat(64)}`, changed = `sha256:${"9".repeat(64)}`;
-const job = {id: 7, job_kind: "raha_flights_v1", contract_version: 1, status: "completed", filename_original: "synthetic-export.csv", created_at: "2026-01-01", processed_at: "2026-01-01", observation_count: 7, file_size: 100, input_sha256: "a".repeat(64), attempts: 1, duration_ms: 1, issues: [], error_message: null};
+const job = {id: 7, job_kind: "raha_flights_v1", reconciliation_readiness: {status: "ready", reason: null, message: null}, contract_version: 1, status: "completed", filename_original: "synthetic-export.csv", created_at: "2026-01-01", processed_at: "2026-01-01", observation_count: 7, file_size: 100, input_sha256: "a".repeat(64), attempts: 1, duration_ms: 1, issues: [], error_message: null};
 const receipt = (id, body) => ({id, request_id: body.request_id, job_id: 7, snapshot_digest: body.expected_snapshot_digest, input_sha256: "a".repeat(64), policy_version: "flight_reviewed_export_v1", created_at: "2026-01-01", artifacts: Object.fromEntries(["reviewed", "exceptions", "provenance"].map(key => [key, {sha256: "d".repeat(64), bytes: 3}]))});
 // Five newer records keep the uncertain request off the first bounded page.
 const newer = Array.from({length: 5}, (_, i) => receipt(String(i + 10).padStart(32, "0"), {request_id: `synthetic-newer-${i}`, expected_snapshot_digest: digest}));

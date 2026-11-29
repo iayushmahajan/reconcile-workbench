@@ -7,11 +7,23 @@ export const POLL_INTERVAL = 2000;
 export const MAX_POLLS = 60;
 export type FlightStatus = "pending" | "queued" | "processing" | "completed" | "failed";
 export interface ImportIssue { code: string; field: string | null; row_number: number | null; message: string }
+export interface ReconciliationReadiness {
+  status: "pending" | "ready" | "blocked";
+  reason: "import_incomplete" | "observation_limit" | "flight_observation_limit" | null;
+  message: string | null;
+}
+export function canReconcile(job: {status: FlightStatus; reconciliation_readiness?: ReconciliationReadiness} | null): boolean {
+  return job?.status === "completed" && job.reconciliation_readiness?.status === "ready";
+}
+export function readinessMessage(job: {reconciliation_readiness?: ReconciliationReadiness}): string {
+  return job.reconciliation_readiness?.message ?? "Reconciliation readiness is unavailable. Refresh this dataset before investigating.";
+}
 export interface FlightsJob {
   id: number; job_kind: "raha_flights_v1"; contract_version: number; status: FlightStatus;
   filename_original: string; filename_input_saved: string; input_sha256: string; file_size: number;
   created_at: string; processed_at: string | null; attempts: number; duration_ms: number;
   observation_count: number; observations_available: boolean; issues: ImportIssue[]; error_message: string | null;
+  reconciliation_readiness: ReconciliationReadiness;
 }
 export interface FlightObservation extends Record<typeof FLIGHT_FIELDS[number], string> { row_number: number; issues: ImportIssue[] }
 export interface ObservationPage { job_id: number; observations: FlightObservation[]; total: number; page: number; page_size: number }

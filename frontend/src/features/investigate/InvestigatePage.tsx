@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { type FlightsJob, validJobId } from "../datasets/flights";
+import { type FlightsJob, validJobId, canReconcile, readinessMessage } from "../datasets/flights";
 import { type Kind, type QueuePage, base, fields, message, request, investigateView, investigateSearch } from "./contracts";
 import { CaseDetail } from "./CaseDetail";
 import { CaseNavigation, casePagePath, loadCasePage } from "./CaseNavigation";
@@ -46,7 +46,7 @@ function DatasetWorkspace({ job, search, onDraftChange, navigationBlocked }: {jo
     return () => controller.abort();
   }, [job, jobRefresh]);
   useEffect(() => {
-    if (status?.status !== "completed" || overview) return;
+    if (!canReconcile(status) || overview) return;
     const controller = new AbortController(); setQueueLoading(true); setQueueError(""); setQueue(null);
     const path = casePagePath(job, kind, field, page);
     const cached = prefetched.current?.path === path ? prefetched.current.data : null;
@@ -56,10 +56,11 @@ function DatasetWorkspace({ job, search, onDraftChange, navigationBlocked }: {jo
       setQueue(value);
     }).catch(error => { if (!controller.signal.aborted) setQueueError(message(error)); }).finally(() => { if (!controller.signal.aborted) setQueueLoading(false); });
     return () => controller.abort();
-  }, [job, status?.status, kind, field, page, queueRefresh, overview]);
+  }, [job, status?.status, status?.reconciliation_readiness?.status, kind, field, page, queueRefresh, overview]);
   if (jobError) return <div className="working-surface mt-8 surface-section" role="alert"><p className="notice-error">{jobError}</p><Button variant="outline" className="mt-4" onClick={() => setJobRefresh(v => v + 1)}>Retry dataset status</Button></div>;
   if (!status) return <p role="status" className="working-surface mt-8 surface-section">Loading authoritative Flights job status…</p>;
   if (status.status !== "completed") return <div className="working-surface mt-8 surface-section"><Badge variant={status.status === "failed" ? "error" : "default"}>{status.status}</Badge><h2 className="mt-4 text-xl font-semibold">{status.status === "failed" ? "This import failed." : "The dataset is not ready for investigation."}</h2><p className="mt-3 text-sm">{status.error_message ?? "Only completed Flights observations can be investigated. No discrepancy queue has been inferred."}</p><p className="mt-3 break-words text-sm">{status.filename_original}</p><div className="mt-4 flex flex-wrap items-center gap-4"><Button variant="outline" onClick={() => setJobRefresh(v => v + 1)}>Check dataset status</Button><Link className="text-sm underline" to={`/datasets?dataset=${job}`}>View dataset</Link></div></div>;
+  if (!canReconcile(status)) return <div role="alert" className="working-surface mt-8 surface-section"><h2 className="text-xl font-semibold">Reconciliation unavailable</h2><p className="mt-3 text-sm">{readinessMessage(status)}</p><div className="mt-4 flex flex-wrap items-center gap-4"><Link className="text-sm underline" to={`/datasets?dataset=${job}&view=records`}>View source records</Link><Button variant="outline" onClick={() => setJobRefresh(v => v + 1)}>Refresh readiness</Button></div></div>;
   const navigation = <nav aria-label="Dataset views" className="dataset-view-navigation">
     <Link to={{pathname: "/investigate", search: investigateSearch(search, "overview")}} aria-current={overview ? "page" : undefined}>Overview</Link>
     <Link to={{pathname: "/investigate", search: investigateSearch(search, "table")}} aria-current={!overview ? "page" : undefined}>Cases</Link>

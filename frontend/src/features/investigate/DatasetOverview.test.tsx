@@ -3,8 +3,9 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { applicationRoutes } from "../../routes";
 import { investigateSearch, investigateView } from "./contracts";
+import {flightJob} from "../../test/flights";
 
-const job = {id: 7, job_kind: "raha_flights_v1", contract_version: 1, status: "completed", filename_original: "reports.csv", observation_count: 37};
+const job = flightJob({filename_original: "reports.csv", observation_count: 37});
 const totals: Record<string, number> = {all: 24, attention: 19, conflict: 12, missing: 17, uncertain: 9};
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), {status, headers: {"Content-Type": "application/json"}});
 function count(url: URL, total = totals[url.searchParams.get("kind")!]) {

@@ -1,6 +1,6 @@
 import { apiResponse } from "../../lib/api";
-import type { FlightStatus } from "../datasets/flights";
-export interface JobSummary {id: number; job_kind: "raha_flights_v1"; contract_version: number | null; status: FlightStatus; filename_original: string; created_at: string; processed_at: string | null; file_size: number | null; observation_count: number; error_message: string | null}
+import type { FlightStatus, ReconciliationReadiness } from "../datasets/flights";
+export interface JobSummary {id: number; job_kind: "raha_flights_v1"; contract_version: number | null; status: FlightStatus; filename_original: string; created_at: string; processed_at: string | null; file_size: number | null; observation_count: number; error_message: string | null; reconciliation_readiness: ReconciliationReadiness}
 export interface JobPage {jobs: JobSummary[]; total: number; page: number; page_size: number}
 export interface Snapshot {job_id: number; snapshot_digest: string; field_count: number; ungroupable_observation_count: number}
 export const artifacts = ["reviewed", "exceptions", "provenance"] as const;

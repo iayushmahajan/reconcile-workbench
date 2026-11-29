@@ -12,6 +12,10 @@ from app.reconciliation.grouping import (
 MAX_GROUPING_OBSERVATIONS = 5000
 
 
+class ObservationLimitError(ValueError):
+    pass
+
+
 def load_grouped_flights(session: Session, job_id: int, *, batch_size: int = 100) -> GroupedFlights:
     """No commit/flush, derived persistence, file reads, API calls or worker changes.
 
@@ -31,8 +35,10 @@ def load_grouped_flights(session: Session, job_id: int, *, batch_size: int = 100
         metadata = session.get(JobImport, job_id)
         if metadata is None or metadata.options != {"contract_version": FLIGHTS_VERSION}:
             raise ValueError("Unsupported Flights contract version.")
-        if not 0 < job.total_rows <= MAX_GROUPING_OBSERVATIONS:
-            raise ValueError("Snapshot exceeds the grouping bound or has no observations.")
+        if job.total_rows > MAX_GROUPING_OBSERVATIONS:
+            raise ObservationLimitError("Snapshot exceeds the grouping bound or has no observations.")
+        if job.total_rows <= 0:
+            raise ValueError("Completed dataset has no observations.")
         rows = []
         after_position = 1
         while True:
@@ -45,7 +51,7 @@ def load_grouped_flights(session: Session, job_id: int, *, batch_size: int = 100
             if not batch:
                 break
             if len(rows) + len(batch) > MAX_GROUPING_OBSERVATIONS:
-                raise ValueError("Stored observations exceed the grouping bound.")
+                raise ObservationLimitError("Stored observations exceed the grouping bound.")
             for observation in batch:
                 rows.append(RawObservation(
                     job_id=job_id, tuple_id=observation.tuple_id,

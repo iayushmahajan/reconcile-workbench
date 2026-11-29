@@ -1,6 +1,19 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import {scenario, job, id, json, evidence, mount, posts, ready} from "./test-support";
+import {vi} from "vitest";
+
+it.each(["blocked", "missing"])("shows source history without reconciliation actions or requests when readiness is %s", async state => {
+  const unready = {...job, reconciliation_readiness: state === "blocked" ? {status: "blocked", reason: "observation_limit", message: "Import smaller datasets with at most 5,000 observations."} : undefined};
+  scenario.custom = url => url.pathname === "/api/v1/flights/jobs/7" ? json(unready) : url.pathname === "/api/v1/flights/jobs" ? json({jobs: [unready], total: 1, page: 1, page_size: 15}) : null;
+  mount("/history?dataset=7");
+  await screen.findByRole("heading", {name: "Reconciliation unavailable"});
+  expect(screen.getByRole("link", {name: "View source dataset"})).toHaveAttribute("href", "/datasets?dataset=7");
+  expect(screen.queryByRole("button", {name: "Create frozen export"})).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", {name: /^Investigate this dataset$/})).not.toBeInTheDocument();
+  expect(within(await screen.findByRole("region", {name: "Flights import history"})).queryByRole("link", {name: /^Investigate$/})).not.toBeInTheDocument();
+  expect(vi.mocked(fetch).mock.calls.every(([url]) => !/\/(discrepancies|exports)(?:[/?]|$)/.test(String(url)))).toBe(true);
+});
 
 it("loads bounded Flights history, filters and paginates using URLs", async () => {
   const {router} = mount("/history"); await screen.findByRole("button", {name: "#7 · synthetic.csv"});

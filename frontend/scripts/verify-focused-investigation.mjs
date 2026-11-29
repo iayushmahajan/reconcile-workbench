@@ -56,7 +56,7 @@ try {
       requested = true; state = "running"; return route.fulfill({json: assessment()});
     }
     if (req.method() !== "GET") {unexpected.push(`${req.method()} ${req.url()}`); return route.abort();}
-    if (/\/jobs\/7$/.test(url.pathname)) return route.fulfill({json: {id: 7, job_kind: "raha_flights_v1", contract_version: 1, status: "completed", filename_original: "synthetic-reports.csv", observation_count: 7}});
+    if (/\/jobs\/7$/.test(url.pathname)) return route.fulfill({json: {id: 7, job_kind: "raha_flights_v1", reconciliation_readiness: {status: "ready", reason: null, message: null}, contract_version: 1, status: "completed", filename_original: "synthetic-reports.csv", observation_count: 7}});
     if (url.pathname.endsWith("/discrepancies")) return route.fulfill({json: {job_id: 7, discrepancies: [{...evidence(), candidate_count: evidence().candidates.length}, {...evidence(), candidate_count: evidence().candidates.length, discrepancy_id: "synthetic-next"}], total: 2, page: 1, page_size: 15, ungroupable_observation_count: 0}});
     if (url.pathname.endsWith("/review/history")) return route.fulfill({json: {events: [], total: 0, page: 1, page_size: 5}});
     if (url.pathname.endsWith("/review")) return route.fulfill({json: {job_id: 7, discrepancy_id: caseId, evidence_digest: fixture.evidence_digest, state: "unreviewed", stale: false, revision: 0, decision: null, resolution: null, reviewer_identity_verified: false}});

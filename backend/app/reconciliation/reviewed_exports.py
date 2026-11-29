@@ -22,10 +22,11 @@ from app.core.config import OUTPUT_DIR
 from app.core.db import engine
 from app.models.processing_job import FlightReviewDecision, FlightReviewedExport, ProcessingJob
 from app.reconciliation.ai import digest, encode
-from app.reconciliation.evidence import DETECTION_POLICY, investigate_field
+from app.reconciliation.evidence import DETECTION_POLICY, ClaimLimitError, investigate_field
 from app.reconciliation.grouping import TIME_FIELDS
 from app.reconciliation.normalization import NORMALIZATION_POLICY
-from app.reconciliation.observations import load_grouped_flights
+from app.reconciliation.observations import ObservationLimitError, load_grouped_flights
+from app.reconciliation.readiness import flight_limit_message, observation_limit_message
 from app.reconciliation.review import REVIEW_POLICY, decision_data, effective_review, lock_review_job
 
 EXPORT_POLICY = "flight_reviewed_export_v1"
@@ -87,6 +88,10 @@ def capture_snapshot(job_id, *, session=None):
             return snapshot, "sha256:" + digest(snapshot)
         except LookupError as error:
             raise HTTPException(404, "Job not found.") from error
+        except ClaimLimitError as error:
+            raise HTTPException(409, flight_limit_message()) from error
+        except ObservationLimitError as error:
+            raise HTTPException(409, observation_limit_message()) from error
         except ValueError as error:
             raise HTTPException(409, str(error)) from error
         except (TypeError, AttributeError, KeyError) as error:

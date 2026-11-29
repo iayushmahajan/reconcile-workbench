@@ -5,7 +5,7 @@ import {applicationRoutes} from "../routes";
 import {readExportRequest} from "./history/exportRecovery";
 
 const digest = `sha256:${"b".repeat(64)}`;
-const job = {id: 7, job_kind: "raha_flights_v1", contract_version: 1, status: "completed", filename_original: "synthetic.csv", filename_input_saved: "owned.csv", input_sha256: "a".repeat(64), file_size: 100, created_at: "2026-01-01", processed_at: "2026-01-01", attempts: 1, duration_ms: 1, observation_count: 1, observations_available: true, issues: [], error_message: null};
+const job = {id: 7, job_kind: "raha_flights_v1", reconciliation_readiness: {status: "ready", reason: null, message: null}, contract_version: 1, status: "completed", filename_original: "synthetic.csv", filename_input_saved: "owned.csv", input_sha256: "a".repeat(64), file_size: 100, created_at: "2026-01-01", processed_at: "2026-01-01", attempts: 1, duration_ms: 1, observation_count: 1, observations_available: true, issues: [], error_message: null};
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), {status, headers: {"Content-Type": "application/json"}});
 let custom: (url: URL, options?: RequestInit) => Response | null;
 let routers: ReturnType<typeof createMemoryRouter>[] = [];

@@ -15,7 +15,12 @@
     "observation_count": 7,
     "observations_available": true,
     "issues": [],
-    "error_message": null
+    "error_message": null,
+    "reconciliation_readiness": {
+      "status": "ready",
+      "reason": null,
+      "message": null
+    }
   },
   "investigation": {
     "id": "investigation-1",

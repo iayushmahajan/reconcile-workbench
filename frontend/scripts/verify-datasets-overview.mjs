@@ -15,7 +15,7 @@ const port = probe.address().port; await new Promise(done => probe.close(done));
 const origin = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {cwd: join(root, "frontend"), stdio: "ignore"});
 const evidence = JSON.parse(await readFile(new URL("./fixtures/investigation.json", import.meta.url), "utf8"));
-const job = {id: 7, job_kind: "raha_flights_v1", contract_version: 1, status: "completed", filename_original: "source-reports.csv", filename_input_saved: "owned.csv", input_sha256: "a".repeat(64), file_size: 160, created_at: "2026-01-01", processed_at: "2026-01-01", attempts: 1, duration_ms: 15, observation_count: 37, observations_available: true, issues: [], error_message: null};
+const job = {id: 7, job_kind: "raha_flights_v1", reconciliation_readiness: {status: "ready", reason: null, message: null}, contract_version: 1, status: "completed", filename_original: "source-reports.csv", filename_input_saved: "owned.csv", input_sha256: "a".repeat(64), file_size: 160, created_at: "2026-01-01", processed_at: "2026-01-01", attempts: 1, duration_ms: 15, observation_count: 37, observations_available: true, issues: [], error_message: null};
 const observation = {row_number: 2, tuple_id: "sample-1", src: "source-A", flight: "ZZ-1-AAA-BBB", sched_dep_time: "9:22 a.m.", act_dep_time: "", sched_arr_time: "Contact Airline", act_arr_time: "14:40", issues: []};
 const csv = "tuple_id,src,flight,sched_dep_time,act_dep_time,sched_arr_time,act_arr_time\nsample-1,source-A,ZZ-1-AAA-BBB,9:22 a.m.,,Contact Airline,14:40";
 const totals = {all: 24, attention: 19, conflict: 12, missing: 17, uncertain: 9};

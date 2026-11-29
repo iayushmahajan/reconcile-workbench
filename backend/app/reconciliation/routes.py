@@ -9,10 +9,11 @@ from sqlmodel import Session
 
 from app.core.db import get_session
 from app.reconciliation.evidence import (
-    Baseline, EvidenceFlags, FieldEvidence, StatusCounts, investigate_field, investigation_id,
+    Baseline, EvidenceFlags, FieldEvidence, StatusCounts, ClaimLimitError, investigate_field, investigation_id,
 )
 from app.reconciliation.grouping import GroupedFlights, TIME_FIELDS, TimeField
-from app.reconciliation.observations import load_grouped_flights
+from app.reconciliation.observations import ObservationLimitError, load_grouped_flights
+from app.reconciliation.readiness import flight_limit_message, observation_limit_message
 
 router = APIRouter(prefix="/api/v1/flights/jobs", tags=["flight discrepancies"])
 DiscrepancyKind = Literal["attention", "conflict", "uncertain", "missing", "all"]
@@ -60,6 +61,10 @@ def _read_fields(
                              investigation_id(group.job_id, group.flight, name) == discrepancy_id
                          ))
         return grouped, evidence
+    except ClaimLimitError as error:
+        raise HTTPException(409, flight_limit_message()) from error
+    except ObservationLimitError as error:
+        raise HTTPException(409, observation_limit_message()) from error
     except ValueError as error:
         # The loader/domain ValueErrors are deliberate, constant public diagnostics.
         raise HTTPException(409, str(error)) from error
