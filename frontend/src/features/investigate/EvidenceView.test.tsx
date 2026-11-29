@@ -11,6 +11,23 @@ function Harness({value}: {value: Evidence}) {const [detail,setDetail] = useStat
 function mount(value = evidence) {return render(<Harness value={value} />);}
 function records() {fireEvent.click(screen.getByRole("button", {name: /View source records/}));}
 
+it("keeps every finding accessible under one stage heading after removing badge containers", () => {
+  const value = structuredClone(evidence);
+  value.flags.incomparable_supported_values = true; value.flags.unusable_source_identity = true; value.flags.insufficient_support = true;
+  value.internally_inconsistent_source_ids = ["source-with-contradicting-reports"];
+  mount(value);
+  expect(screen.getByRole("heading", {name: "System findings", level: 3})).toBeInTheDocument();
+  expect(screen.getByRole("heading", {name: "Compare reported values", level: 4})).toBeInTheDocument();
+  expect(screen.queryByRole("heading", {name: "What did we find?"})).not.toBeInTheDocument();
+  const findings = screen.getByRole("list", {name: "Evidence findings"});
+  expect(within(findings).getAllByRole("listitem")).toHaveLength(8);
+  for (const text of ["Equivalent formatting", "1 empty reports", "1 unavailable reports", "1 ambiguous reports", "1 unsupported reports", "Not all times are comparable", "Source identity issues", "Limited usable support"]) expect(within(findings).getByText(text)).toBeInTheDocument();
+  expect(screen.getByText("source-with-contradicting-reports")).toBeInTheDocument();
+  expect(screen.getAllByRole("heading", {level: 5})).toHaveLength(value.candidates.length);
+  expect(screen.getByRole("button", {name: "View evidence details"})).toBeInTheDocument();
+  expect(screen.getByRole("button", {name: "View initial assessment"})).toBeInTheDocument();
+});
+
 it("expands one source entry at a time with complete interpretation, identities and limitations", () => {
   mount(); records();
   const first = screen.getByRole("button", {name: `Show details for source record ${evidence.claims[0].tuple_id}`});

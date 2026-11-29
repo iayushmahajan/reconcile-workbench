@@ -42,10 +42,10 @@ function mounted(entries = ["/"], initialIndex = entries.length - 1) {
 
 it("shows the illustrative Home comparison without fetching data or exposing prototype actions", () => {
   mounted();
-  expect(screen.getByRole("figure", {name: "Illustrative comparison · not dataset results"})).toBeInTheDocument();
-  expect(screen.getByRole("heading", {name: "Compare the evidence"})).toBeInTheDocument();
-  expect(screen.getByText("Source support is not verification.")).toBeInTheDocument();
-  expect(screen.getByText("Select a value or leave unresolved.")).toBeInTheDocument();
+  expect(screen.getByRole("figure", {name: "Illustrative data · not dataset results"})).toBeInTheDocument();
+  expect(screen.getByRole("heading", {name: "Source comparison"})).toBeInTheDocument();
+  expect(screen.getByText("Neither report establishes the correct time.")).toBeInTheDocument();
+  expect(screen.getByText("No automatic approvals.")).toBeInTheDocument();
   expect(screen.getByRole("link", {name: "Open workspace"})).toHaveAttribute("href", "/datasets");
   expect(screen.queryByText(/Visual prototype|Explore sample|Take a closer look/)).not.toBeInTheDocument();
   expect(fetch).not.toHaveBeenCalled();

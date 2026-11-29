@@ -73,7 +73,7 @@ function openAI() { closeDetails(); fireEvent.click(screen.getByRole("button", {
 function openReviewDetails() { closeDetails(); fireEvent.click(screen.getByRole("button", {name: "View review details"})); }
 function openSources() { closeDetails(); fireEvent.click(screen.getByRole("button", {name: /View source records/})); }
 function aiButton() { closeDetails(); return screen.getByRole("button", {name: "Investigate with AI"}); }
-async function modelExplanation() { openAI(); await screen.findByText(/Synthetic model explanation/); closeDetails(); }
+async function modelExplanation() { openAI(); await within(screen.getByRole("dialog")).findByText(/Synthetic model explanation/); closeDetails(); }
 async function ready() {await screen.findByText("Your review", {selector: "h3"}); openControls(); await waitFor(() => expect(screen.getByRole("button", {name: "Save review"})).toBeEnabled());}
 function reviewer() {openControls(); fireEvent.change(screen.getByLabelText(/Reviewer name or label/), {target: {value: "Local analyst"}});}
 function rationale() {openControls(); fireEvent.change(screen.getByLabelText(/Rationale/), {target: {value: "Reviewed the source evidence."}});}
@@ -169,7 +169,7 @@ it("polls a running investigation with GET only and stops at completion", async 
   vi.useFakeTimers(); ai = {status: "running", investigation: proposal("running")}; mount(); await act(async () => {}); openControls();
   expect(aiButton()).toBeDisabled();
   ai = {status: "proposed", investigation: proposal()}; await act(async () => {await vi.advanceTimersByTimeAsync(2000);});
-  openAI(); expect(screen.getByText(/Synthetic model explanation/)).toBeInTheDocument(); closeDetails();
+  openAI(); expect(within(screen.getByRole("dialog")).getByText(/Synthetic model explanation/)).toBeInTheDocument(); closeDetails();
   const count = vi.mocked(fetch).mock.calls.length; await act(async () => {await vi.advanceTimersByTimeAsync(10000);}); expect(vi.mocked(fetch).mock.calls).toHaveLength(count); expect(postCalls("/investigations")).toHaveLength(0);
 });
 it.each(["candidate", "manual"])("submits a %s override with provenance and re-review revision", async origin => {

@@ -8,6 +8,7 @@ import { ReviewPanel } from "./ReviewPanel";
 import { Dialog } from "../../components/ui/dialog";
 import {type CaseDetailSelection} from "./CaseDetailWindow";
 import { caseFindings } from "./CaseTable";
+import "../../styles/focused-investigation.css";
 
 export function CaseDetail({ job, id, navigation, onDraftChange, navigationBlocked }: {job: number; id: string; navigation: ReactNode; onDraftChange: (dirty: boolean, locked: boolean) => void; navigationBlocked: boolean}) {
   const { search } = useLocation();
@@ -77,6 +78,6 @@ export function CaseDetail({ job, id, navigation, onDraftChange, navigationBlock
     {loading && <p role="status" className="surface-section">Refreshing authoritative evidence and review…</p>}
     {error && <div className="surface-section" role="alert"><p className="notice-error">{error}</p><Button className="mt-3" variant="outline" onClick={() => setRefresh(v => v + 1)}>Retry selected evidence</Button></div>}
     {!evidence && !loading && !error && <p className="surface-section">No evidence was returned.</p>}
-    {evidence && <><header className="surface-section case-header" data-case-id={evidence.discrepancy_id}><div><p className="text-sm text-muted-foreground">{fieldLabels[evidence.field]}</p><h2 className="mt-2 break-words text-3xl font-semibold">Flight {evidence.flight}</h2><p className="mt-3 text-sm">{caseFindings(evidence).join(" · ")}</p></div><Badge>{review ? review.stale ? "Previous review is stale" : readable(review.state) : "Review status unavailable"}</Badge></header><EvidenceView {...details} evidence={evidence} proposedCandidateId={currentProposal(ai, evidence)?.recommendation?.candidate_id} /><ReviewPanel {...details} evidence={evidence} ai={ai} review={review} history={history} errors={errors} ready={!loading && !error} refresh={() => setRefresh(v => v + 1)} setAI={setAI} setHistory={setHistory} onDraftChange={reportDraft} /></>}
+    {evidence && <><header className="surface-section case-header" data-case-id={evidence.discrepancy_id}><div><p className="text-sm text-muted-foreground">{fieldLabels[evidence.field]}</p><h2 className="mt-2 break-words text-3xl font-semibold">Flight {evidence.flight}</h2><p className="mt-3 text-sm">{caseFindings(evidence).join(" · ")}</p></div><Badge>{review ? review.stale ? "Previous review is stale" : readable(review.state) : "Review status unavailable"}</Badge></header><div className="case-workspace-grid"><div className="case-system"><EvidenceView {...details} evidence={evidence} proposedCandidateId={currentProposal(ai, evidence)?.recommendation?.candidate_id} /></div><ReviewPanel {...details} evidence={evidence} ai={ai} review={review} history={history} errors={errors} ready={!loading && !error} refresh={() => setRefresh(v => v + 1)} setAI={setAI} setHistory={setHistory} onDraftChange={reportDraft} /></div></>}
   </div></Dialog>;
 }

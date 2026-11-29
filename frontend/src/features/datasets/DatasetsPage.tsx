@@ -96,7 +96,7 @@ function DatasetJob({ id, recordsOnly = false }: { id: number; recordsOnly?: boo
         <p className="mb-4 text-xs text-muted-foreground">Review evidence before approving values.</p>
         {observationError ? <div role="alert"><p className="notice-error">{observationError}</p><Button className="mt-3" variant="outline" onClick={() => setObservationRetry(value => value + 1)}>Retry observations</Button></div> : !observations ? <p role="status">Loading persisted observations…</p> : <>
           <div className="table-scroll" tabIndex={0} role="region" aria-label="Persisted observations table"><table className="flight-table"><caption className="sr-only">Persisted source observations for import {id}</caption><thead><tr><th scope="col">Record</th>{FLIGHT_FIELDS.map(field => <th scope="col" key={field}>{field}</th>)}<th scope="col">Issues</th></tr></thead><tbody>{observations.observations.map(row => <tr key={row.tuple_id}><td>{row.row_number}</td>{FLIGHT_FIELDS.map(field => <td key={field}><RawCell value={row[field]} /></td>)}<td>{row.issues.length ? row.issues.map(issue => issue.message).join("; ") : "None"}</td></tr>)}</tbody></table></div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"><p>Page {page} · {observations.total.toLocaleString()} observations · {PAGE_SIZE} per page</p><div className="flex gap-2"><Button variant="outline" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Previous observations</Button><Button variant="outline" disabled={page * PAGE_SIZE >= observations.total} onClick={() => setPage(value => value + 1)}>Next observations</Button></div></div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm"><p>Page {page} · {observations.total.toLocaleString()} observations · {PAGE_SIZE} per page</p><div className="dataset-observation-pagination flex gap-2"><Button variant="outline" disabled={page === 1} onClick={() => setPage(value => value - 1)}>Previous observations</Button><Button variant="outline" disabled={page * PAGE_SIZE >= observations.total} onClick={() => setPage(value => value + 1)}>Next observations</Button></div></div>
         </>}
       </div>}
     </>}
@@ -161,7 +161,7 @@ export function DatasetsPage({ datasetId, invalidId = false }: { datasetId: numb
     </section>;
   }
   return <section className="workspace-container datasets-page pastel-context pastel-page">
-    <div className="page-introduction"><h1 className="workspace-title">Import a dataset</h1><p className="mt-3 max-w-2xl text-muted-foreground">Upload a Flights CSV to find disagreements between reported values.</p></div>
+    <div className="page-introduction"><h1 className="workspace-title">Import a dataset</h1></div>
     {invalidId && <p role="alert" className="canvas-notice mt-5">The dataset identifier is invalid. Use a positive import number.</p>}
     {location.state?.acceptedDataset === datasetId && datasetId !== null && <p role="status" className="canvas-notice mt-5">Upload accepted · Import #{datasetId}. Processing status is shown below.</p>}
     <div className="dataset-import-grid">
@@ -184,7 +184,7 @@ export function DatasetsPage({ datasetId, invalidId = false }: { datasetId: numb
           {preview.headers.join(",") !== FLIGHT_FIELDS.join(",") && <p className="mt-3 text-sm text-warning">The preview header differs from the supported contract. The backend will decide whether to accept the file.</p>}{preview.prefixLimited && <p className="mt-3 text-xs text-muted-foreground">Only the bounded file prefix was read. Later content has not been inspected.</p>}</>}
       </div>}
     </section>
-    <aside className="dataset-open-panel" aria-labelledby="open-import-title"><h2 id="open-import-title" className="dataset-section-heading">Continue an import</h2><p className="dataset-open-description">Open a saved Flights dataset to inspect its original reports.</p>
+    <aside className="dataset-open-panel" aria-labelledby="open-import-title"><h2 id="open-import-title" className="dataset-section-heading">Continue an import</h2>
     <form className="dataset-open-form" onSubmit={event => { event.preventDefault(); const id = validJobId(existingId); if (id) open(id); else setIdError("Enter a valid positive import number."); }}>
       <div className="min-w-0"><label htmlFor="existing-import" className="text-sm">Open an existing Flights import</label><input id="existing-import" inputMode="numeric" aria-invalid={!!idError} aria-describedby={idError ? "existing-import-error" : undefined} className="field mt-2 max-w-xs" value={existingId} onChange={event => { setExistingId(event.target.value); setIdError(""); }} placeholder="Import number" /></div><Button variant="outline" type="submit" disabled={uploading}>Open import</Button>
     </form>{idError && <p id="existing-import-error" role="alert" className="notice-error mt-3">{idError}</p>}

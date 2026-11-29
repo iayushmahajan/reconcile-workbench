@@ -1,10 +1,11 @@
 import { Link, useOutletContext } from "react-router-dom";
 import { Button } from "../components/ui/button";
+import "../styles/layered-pilot.css";
 
 export function HomePage() {
   const { workspaceSearch } = useOutletContext<{ workspaceSearch: string }>();
-  return <section className="pastel-home" aria-labelledby="home-title">
-    <div className="home-hero">
+  return <section className="pastel-home layered-home" aria-labelledby="home-title">
+    <div className="pilot-home-hero">
       <div className="home-copy">
         <p className="home-eyebrow">AI-assisted data reconciliation</p>
         <h1 id="home-title"><span>Clarity from</span>{" "}<span>conflicting <em>data.</em></span></h1>
@@ -13,11 +14,7 @@ export function HomePage() {
       </div>
       <SourceComparison />
     </div>
-    <section className="home-principles" aria-label="How reconciliation works">
-      <div><span className="home-icon source-context"><HomeIcon kind="source" /></span><div><h2>Original reports</h2><p>Raw values stay intact.</p></div></div>
-      <div><span className="home-icon comparison-context"><HomeIcon kind="compare" /></span><div><h2>Source comparison</h2><p>Agreement is not proof.</p></div></div>
-      <div><span className="home-icon review-context"><HomeIcon kind="review" /></span><div><h2>Human review</h2><p>Select a value or leave unresolved.</p></div></div>
-    </section>
+
   </section>;
 }
 
@@ -27,18 +24,19 @@ function HomeIcon({kind}: {kind: "source" | "compare" | "review"}) {
 }
 
 function SourceComparison() {
-  return <figure className="home-comparison" aria-labelledby="comparison-caption">
-    <div className="home-orbit orbit-outer" aria-hidden="true" /><div className="home-orbit orbit-inner" aria-hidden="true" />
-    <svg className="home-connections" viewBox="0 0 600 460" fill="none" aria-hidden="true"><path d="M125 100C230 100 180 240 290 240M125 330C230 330 180 240 290 240M425 240C510 240 450 365 520 365" /><circle cx="290" cy="240" r="5" /><circle cx="520" cy="365" r="5" /></svg>
-    <div className="home-report report-first"><span className="home-report-source"><span className="source-context">A</span>Source A</span><strong>5:09 p.m.</strong><span>Original report</span></div>
-    <div className="home-report report-second"><span className="home-report-source"><span className="comparison-context">B</span>Source B</span><strong>5:08 p.m.</strong><span>Original report</span></div>
-    <div className="home-value-comparison">
-      <div className="home-comparison-title"><span className="home-icon comparison-context"><HomeIcon kind="compare" /></span><div><h2>Compare the evidence</h2><p>Actual departure time</p></div></div>
-      <div className="home-value"><strong>17:09</strong><span aria-hidden="true"><i style={{width: "66%"}} /></span><span>4 sources</span></div>
-      <div className="home-value"><strong>17:08</strong><span aria-hidden="true"><i style={{width: "50%"}} /></span><span>3 sources</span></div>
-      <p className="home-support-note">Source support is not verification.</p>
+  return <figure className="reconcile-scene" aria-labelledby="comparison-caption">
+    <div className="scene-heading"><span className="scene-icon"><HomeIcon kind="compare" /></span><div><h2>Source comparison</h2><p>Actual departure time</p></div></div>
+    <div className="scene-sources">
+      <div className="scene-source"><span className="scene-source-label"><span aria-hidden="true">A</span>Source A</span><strong>5:09 p.m.</strong></div>
+      <div className="scene-source"><span className="scene-source-label"><span aria-hidden="true">B</span>Source B</span><strong>5:08 p.m.</strong></div>
     </div>
-    <div className="home-review-note review-context"><span className="home-icon"><HomeIcon kind="review" /></span><div><strong>Human review</strong><p>No automatic approvals.</p></div></div>
-    <figcaption id="comparison-caption">Illustrative comparison · not dataset results</figcaption>
+    <svg className="scene-connector" viewBox="0 0 400 38" fill="none" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0v10q0 8 12 8h76q12 0 12 8v12M300 0v10q0 8-12 8h-76q-12 0-12 8" /><circle cx="200" cy="28" r="3" /></svg>
+    <div className="scene-comparison">
+      <h3>Reported clocks</h3>
+      <div className="scene-clocks"><div><span>Source A</span><strong>17:09</strong></div><span className="scene-difference" aria-label="differs from">≠</span><div><span>Source B</span><strong>17:08</strong></div></div>
+      <p>Neither report establishes the correct time.</p>
+    </div>
+    <div className="scene-review"><span className="scene-icon"><HomeIcon kind="review" /></span><div><strong>Human review</strong><p>No automatic approvals.</p></div></div>
+    <figcaption id="comparison-caption">Illustrative data · not dataset results</figcaption>
   </figure>;
 }

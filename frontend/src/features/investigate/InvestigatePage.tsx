@@ -92,7 +92,7 @@ export function InvestigatePage() {
   const importInput = useRef<HTMLInputElement>(null);
   const view = investigateView(location.search);
   const overview = !!id && view === "overview";
-  const pageClass = !id ? "landing-container pastel-context pastel-page" : overview ? "overview-container pastel-context pastel-page" : view === "table" ? "cases-container cases-browse pastel-context pastel-page" : "focused-container";
+  const pageClass = !id ? "landing-container pastel-context pastel-page" : overview ? "overview-container pastel-context pastel-page" : view === "table" ? "cases-container cases-browse pastel-context pastel-page" : "focused-container focused-pastel pastel-context";
   const previousView = useRef(`${id}:${overview}`);
   useEffect(() => {
     const next = `${id}:${overview}`;

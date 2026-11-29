@@ -5,6 +5,8 @@ import { Button } from "../../components/ui/button";
 import { type FlightsJob } from "../datasets/flights";
 import { type Kind, type QueuePage, base, fields, investigateSearch, message, request } from "./contracts";
 import "../../styles/datasets-overview.css";
+import "../../styles/dataset-overview-refinement.css";
+import "../../styles/layered-pilot.css";
 
 const kinds = ["all", "attention", "conflict", "missing", "uncertain"] as const;
 type CountKind = typeof kinds[number];
@@ -64,7 +66,7 @@ export function DatasetOverview({job, search}: {job: FlightsJob; search: string}
   ];
   const errors = kinds.filter(kind => counts[kind]?.error);
   const complete = kinds.every(kind => counts[kind] !== undefined);
-  return <section aria-labelledby="dataset-overview-title" className="dataset-overview">
+  return <section aria-labelledby="dataset-overview-title" className="dataset-overview overview-refined layered-overview">
     <div className="overview-heading">
       <div><h2 id="dataset-overview-title" className="text-3xl font-semibold tracking-tight">Flights dataset</h2><p className="overview-file text-sm text-muted-foreground"><span>Import #{job.id}</span><span aria-hidden="true">·</span><span>{job.filename_original}</span></p></div>
       <Badge variant="success">{job.status}</Badge>
@@ -81,13 +83,17 @@ export function DatasetOverview({job, search}: {job: FlightsJob; search: string}
     {errors.length > 0 && <div className="mt-4 space-y-3" role="alert">{errors.map(kind => <div key={kind} className="text-sm"><p>{kind === "all" ? "Case totals" : kind === "attention" ? "Flagged cases" : issueRows.find(row => row[0] === kind)?.[1]}: {counts[kind]!.error}</p><Button className="mt-2" variant="outline" size="sm" disabled={!complete} onClick={() => retryCount(kind)}>Retry {kind === "all" ? "case totals" : kind === "attention" ? "flagged cases" : issueRows.find(row => row[0] === kind)?.[1].toLowerCase()}</Button></div>)}</div>}
     <div className="overview-content-grid">
     <section className="working-surface overview-findings" aria-labelledby="overview-findings-title">
-      <div className="surface-section"><h3 id="overview-findings-title" className="text-xl font-semibold">What was found</h3>
-        <dl className="overview-issues">{issueRows.map(([key, label, kind]) => <div key={key}><dt><Link to={{pathname: "/investigate", search: investigateSearch(search, "table", {kind, field: null, page: "1"})}}>{label}</Link></dt><dd>{display(key)}</dd></div>)}</dl>
+      <div className="surface-section"><h3 id="overview-findings-title" className="text-xl font-semibold">System findings</h3>
+        <dl className="overview-issues">{issueRows.map(([key, label, kind]) => <div key={key}><dt><Link to={{pathname: "/investigate", search: investigateSearch(search, "table", {kind, field: null, page: "1"})}}>{label}</Link>
+          {all?.total !== undefined && all.total > 0 && counts[key]?.total !== undefined && counts[key]!.total! <= all.total &&
+            <span className="overview-finding-track" aria-hidden="true"><span style={{width: `${counts[key]!.total! / all.total * 100}%`}} /></span>}
+        </dt><dd>{display(key)}</dd></div>)}</dl>
         <p className="mt-4 text-sm text-muted-foreground">Counts refer to cases. Categories can overlap.</p>
+        <p className="overview-chart-note">Bars show each category’s share of all cases.</p>
       </div>
     </section>
     <aside className="overview-aside" aria-label="Next steps">
-      <section className="overview-next-step" aria-labelledby="overview-next-title"><h3 id="overview-next-title">Start with a case</h3><p>Review one time field at a time. Leave unresolved when evidence is insufficient.</p>
+      <section className="overview-next-step" aria-labelledby="overview-next-title"><h3 id="overview-next-title">Start with a case</h3><p>Compare sources, request an AI assessment, then record your decision. Leave unresolved when evidence is insufficient.</p>
         <Button asChild variant="accent"><Link to={{pathname: "/investigate", search: reviewing}}>{counts.attention?.total === 0 ? "Explore cases" : "Review cases"}</Link></Button>
       </section>
       <Link className="overview-history-link" to={`/history?dataset=${job.id}`}><strong>Review history</strong><span>Recorded decisions and frozen exports <span aria-hidden="true">→</span></span></Link>
