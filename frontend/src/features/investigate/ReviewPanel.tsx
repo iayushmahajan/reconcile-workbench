@@ -81,6 +81,7 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
   }, [aiResult?.id, aiResult?.status, path]);
   const investigate = async () => {
     if (aiBusy || aiResult?.status === "running") return;
+    const retrying = aiRequest.current !== null;
     const body = aiRequest.current ?? {expected_evidence_digest: evidence.evidence_digest, request_id: crypto.randomUUID()};
     aiRequest.current = body; setAIBusy(true); setAIError("");
     try {
@@ -90,7 +91,8 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
       setAI({status: result.status, investigation: result}); aiRequest.current = null; setAIUncertain(false);
     } catch (error) {
       if (controller.current.signal.aborted) return;
-      const ambiguous = !(error instanceof ApiError) || error.status >= 500;
+      // A rejected retry cannot disprove a write from an earlier attempt.
+      const ambiguous = retrying || !(error instanceof ApiError) || error.status >= 500;
       setAIUncertain(ambiguous);
       setAIError(message(error) + (ambiguous ? " The outcome is uncertain. Retry uses the same request identifier." : ""));
       if (!ambiguous) aiRequest.current = null;
@@ -100,6 +102,7 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
   const submit = async () => {
     if (busy || !freshReview) return;
     let body = pending.current;
+    const retrying = body !== null;
     if (!body) {
       const invalid: FieldErrors = {};
       if (!reviewer.trim()) invalid.reviewer = "Enter a reviewer name or label.";
@@ -125,10 +128,10 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
       setNotice("Review saved. Refreshing the current decision and history."); refresh();
     } catch (error) {
       if (controller.current.signal.aborted) return;
-      const ambiguous = !(error instanceof ApiError) || error.status >= 500;
+      const ambiguous = retrying || !(error instanceof ApiError) || error.status >= 500;
       setUncertain(ambiguous);
       setReviewError(message(error) + (ambiguous ? " The outcome is uncertain. Inputs are held for an exact same-ID retry." : ""));
-      if (error instanceof ApiError && error.status === 422) {
+      if (!ambiguous && error instanceof ApiError && error.status === 422) {
         const invalid: FieldErrors = {};
         const general: string[] = [];
         // These messages/field prefixes are supplied by the existing review API.
@@ -145,7 +148,8 @@ export function ReviewPanel({ evidence, ai, review, history, errors, ready, refr
       }
       if (!ambiguous) pending.current = null;
       if (error instanceof ApiError && error.status === 409) {
-        setReviewError(message(error) + " Refreshing evidence and decision revision. Your text is preserved; inspect the current state before explicitly submitting again."); refresh();
+        if (!ambiguous) setReviewError(message(error) + " Refreshing evidence and decision revision. Your text is preserved; inspect the current state before explicitly submitting again.");
+        refresh();
       }
     } finally { if (!controller.current.signal.aborted) setBusy(false); }
   };

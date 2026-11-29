@@ -108,3 +108,31 @@ it("keeps an unrecognized validation response as a form alert instead of guessin
   expect(field("Reviewer name or label")).toHaveAttribute("aria-invalid", "false");
   expect(field("Reviewer name or label")).toHaveAccessibleDescription("Local attribution, not a verified identity.");
 });
+
+it("preserves a manual draft and exact recovery payload when an uncertain retry returns a field validation error", async () => {
+  vi.mocked(fetch).mockRejectedValueOnce(new TypeError("Response lost"))
+    .mockResolvedValueOnce(json({detail: manualError}, 422))
+    .mockImplementation(async (_input, options) => json(reviewDecision(JSON.parse(options!.body as string), evidence, 1)));
+  mount(); chooseManual("14:40"); save();
+  fireEvent.click(await screen.findByRole("button", {name: "Retry exact review request"}));
+  expect(await screen.findByRole("alert")).toHaveTextContent(manualError + " The outcome is uncertain.");
+  expect(field("Manual clock")).toHaveValue("14:40");
+  expect(field("Manual clock")).toHaveAttribute("aria-invalid", "false");
+  expect(field(/Rationale/)).toHaveValue("Evidence supports this judgment.");
+  for (const control of [field("Manual clock"), field("Reviewer name or label"), field(/Rationale/)]) expect(control).toBeDisabled();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("button", {name: "Retry exact review request"}));
+  await screen.findByText(/Review saved/);
+  expect(new Set(vi.mocked(fetch).mock.calls.map(([, options]) => options!.body)).size).toBe(1);
+  expect(onDraftChange).toHaveBeenLastCalledWith(false, false);
+});
+
+it("keeps a definitely rejected first review editable without creating recovery state", async () => {
+  vi.mocked(fetch).mockResolvedValue(json({detail: "Review request forbidden."}, 403));
+  mount(); chooseManual("14:40"); save();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Review request forbidden.");
+  expect(screen.queryByRole("button", {name: "Retry exact review request"})).not.toBeInTheDocument();
+  expect(field("Manual clock")).toBeEnabled(); expect(field("Manual clock")).toHaveValue("14:40");
+  expect(field(/Rationale/)).toHaveValue("Evidence supports this judgment.");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});

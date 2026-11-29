@@ -112,3 +112,32 @@ it("keeps uncertain review request identity protected when closing its dialog", 
   expect(postCalls('/review')[0][1]!.body).toBe(postCalls('/review')[1][1]!.body);
   fireEvent.click(screen.getByRole('button', {name:'Close details'})); expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
+
+it.each([503, 403, 409, 422])("retains a committed review's request after a lost response and HTTP %s retry failure", async status => {
+  let calls = 0; let receipt: Decision;
+  scenario.custom = (url, options) => {
+    if (!url.pathname.endsWith("/review") || options?.method !== "POST") return null;
+    const body = JSON.parse(options.body as string) as ReviewRequest;
+    if (++calls === 1) {
+      receipt = record(body); scenario.events.push(receipt);
+      scenario.current = {...scenario.current, revision: receipt.revision, state: "unresolved", decision: receipt, resolution: null};
+      throw new TypeError("Response lost after commit");
+    }
+    if (calls === 2) return json({detail: "Synthetic retry could not confirm the committed review."}, status);
+    return json(receipt);
+  };
+  mount(); await ready(); reviewer();
+  fireEvent.click(screen.getByRole("button", {name: "Save review"}));
+  await screen.findByText(/outcome is uncertain/);
+  fireEvent.click(screen.getByRole("button", {name: "Retry exact review request"}));
+  await screen.findByText(/Synthetic retry could not confirm/);
+  expect(screen.getByText(/Synthetic retry could not confirm/)).toHaveTextContent("The outcome is uncertain.");
+  expect(calls).toBe(2);
+  // A later rejected request cannot disprove the earlier commit.
+  expect(screen.getByRole("button", {name: "Retry exact review request"})).toBeEnabled();
+  expect(screen.getByLabelText("Reviewer name or label")).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", {name: "Retry exact review request"}));
+  await screen.findByText(/Review saved/);
+  expect(scenario.events).toHaveLength(1);
+  expect(new Set(postCalls("/review").map(([, options]) => options!.body)).size).toBe(1);
+});

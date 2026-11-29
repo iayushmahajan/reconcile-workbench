@@ -122,3 +122,38 @@ it("shows not-requested AI in a contextual view without calling a provider or mo
   expect(screen.getByRole("dialog")).toHaveTextContent("No human decisions recorded."); closeDetails();
   openControls(); expect(screen.getByRole("button", {name: "Save review"})).toBeEnabled();
 });
+
+it.each([503, 403, 409, 422])("retains a committed AI request after a lost response and HTTP %s retry failure", async status => {
+  let calls = 0; let charged = 0; let receipt: Investigation;
+  scenario.custom = (url, options) => {
+    if (!url.pathname.endsWith("/investigations") || options?.method !== "POST") return null;
+    const body = JSON.parse(options.body as string);
+    if (++calls === 1) {
+      charged++; receipt = {...proposal(), request_id: body.request_id};
+      scenario.ai = {status: "proposed", investigation: receipt};
+      throw new TypeError("Response lost after provider result was committed");
+    }
+    if (calls === 2) return json({detail: "Synthetic retry could not confirm the committed assessment."}, status);
+    return json(receipt);
+  };
+  mount(); await ready(); fireEvent.click(aiButton());
+  await screen.findByText(/outcome is uncertain/);
+  fireEvent.click(screen.getByRole("button", {name: "Retry same AI request"}));
+  await screen.findByText(/Synthetic retry could not confirm/);
+  expect(screen.getByText(/Synthetic retry could not confirm/)).toHaveTextContent("The outcome is uncertain.");
+  expect(calls).toBe(2);
+  expect(screen.getByRole("button", {name: "Retry same AI request"})).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", {name: "Retry same AI request"}));
+  await modelExplanation();
+  expect(charged).toBe(1);
+  expect(new Set(postCalls("/investigations").map(([, options]) => options!.body)).size).toBe(1);
+});
+
+it("reports an initial AI authorization rejection without inventing an uncertain write or retrying", async () => {
+  scenario.custom = (url, options) => url.pathname.endsWith("/investigations") && options?.method === "POST" ? json({detail: "AI request forbidden."}, 403) : null;
+  mount(); await ready(); fireEvent.click(aiButton());
+  expect(await screen.findByText("AI request forbidden.")).toBeVisible();
+  expect(screen.queryByRole("button", {name: "Retry same AI request"})).not.toBeInTheDocument();
+  expect(screen.queryByText(/outcome is uncertain/)).not.toBeInTheDocument();
+  expect(postCalls("/investigations")).toHaveLength(1);
+});
