@@ -6,7 +6,7 @@ const root = resolve(import.meta.dirname, "..");
 if (!existsSync(resolve(root, "dist/index.html"))) throw new Error("Build first: pnpm build (export recovery tests the built frontend).");
 const full = process.argv.includes("--full");
 const scripts = full
-  ? ["verify-foundation.mjs", "verify-home.mjs", "verify-datasets-overview.mjs", "verify-cases-navigation.mjs", "verify-focused-investigation.mjs", "verify-export-recovery.mjs"]
+  ? ["verify-foundation.mjs", "verify-home.mjs", "verify-datasets-overview.mjs", "verify-cases-navigation.mjs", "verify-focused-investigation.mjs", "verify-export-recovery.mjs", "verify-shared-shell.mjs"]
   : ["verify-foundation.mjs", "verify-export-recovery.mjs"];
 let failed = false;
 for (const script of scripts) {
