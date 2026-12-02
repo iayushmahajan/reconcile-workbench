@@ -164,3 +164,25 @@ correction-draft and feature-architecture branch tips were reachable from both m
 branch during housekeeping, with no open PRs/unique work; recheck before any separate deletion approval.
 The feature branch is not merged into main. A stale detached worktree registration was left alone.
 No branch deletion, PR, merge, runtime/AI configuration or live data operation is part of consolidation.
+
+
+## Publishing checkpoint: 2026-12-02
+
+Production progress published by this checkpoint includes Atmospheric Navy shared materials/navigation and mobile Human Review access, plus persisted Cases review-state projection/filtering. The earlier local checkpoints also contain test organization, uncertain-request recovery and separate ingestion/reconciliation-readiness gating. Experimental Home concepts, content-density recommendations and Liquid Glass research are not production features; Liquid Glass React is not installed.
+
+Local verification of the final production source:
+
+| Check | Result |
+|---|---|
+| Backend pytest, temporary SQLite/storage and in-memory broker | 308 passed, 1 PostgreSQL-only skip; 143.12s |
+| Frontend Vitest | 262 passed across 20 files; 14.21s |
+| Offline evaluation-tool unittest | 24 passed; 1.47s |
+| TypeScript/Vite production build | Passed; Vite 5.4.21; existing stale Browserslist advisory |
+| Full mocked browser runner | All seven groups passed: foundation, Home, Datasets/Overview, Cases navigation, focused Investigation, export recovery and shared shell |
+| UI-only intermediate staged snapshot | Production build and 257 frontend tests passed before committing the separately staged UI changes |
+| Showcase capture | Eight screenshots from production assets with synthetic intercepted GET responses; no errors, loading captures, incidental dialogs or external/API writes |
+| Whitespace / selected-file review | `git diff --check` and staged checks passed |
+
+The installed Chromium executable was selected explicitly through `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`; no dependencies or browser binaries were installed. The showcase uses only synthetic records and is not a new persisted-browser test. [Screenshots and reproduction](screenshots/README.md). [Complete testing commands and scope](TESTING.md).
+
+The complete async Docker restart/worker-kill verifier, persisted Redis/Celery browser journeys and PostgreSQL runner were **not rerun** for this publishing checkpoint. Existing selected PostgreSQL/persisted-journey results remain historical evidence in their implementation reports, not results from this pass. Docker resources and existing local data were not touched. Hosted GitHub Actions results for this checkpoint are not established by local verification; a push may trigger CI, but that is not a passing result. No paid-model call or real-model usefulness evaluation was performed.

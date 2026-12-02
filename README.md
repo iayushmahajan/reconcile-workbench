@@ -1,53 +1,49 @@
 # Reconcile Workbench
 
-I built this full-stack application to investigate disagreements between reports from different sources. You can import a Flights CSV, find conflicting or missing values, compare the original reports and record a review decision—or leave a case unresolved when the evidence is insufficient.
+Reconcile Workbench is an AI-assisted data reconciliation and evidence-review application. Import a Flights CSV, investigate conflicting or missing values, compare original source reports and record a human decision, or leave a case unresolved when evidence is insufficient.
 
 The React and TypeScript frontend connects to a Python/FastAPI backend and PostgreSQL. Deterministic code validates imports, interprets supported time formats and builds the evidence for each case. An optional AI assessment can suggest an existing value, but the reviewer decides what, if anything, to approve.
 
-![Reconcile Workbench Home page](docs/screenshots/product/home.png)
-
 ## Features
 
-- **CSV imports** run asynchronously, with processing status, original input bytes and every source observation retained.
+- **CSV imports** run asynchronously, retaining original input bytes and source observations. A separate readiness state blocks reconciliation above 250 observations per flight or 5,000 overall without discarding the imported data.
 - **Dataset overviews** summarize flights, source records and overlapping findings, without presenting flagged cases as unreviewed or verified errors.
-- **Case investigation** provides a filtered, paginated table and one-case-at-a-time navigation, with access to all original records.
+- **Case investigation** provides finding, time-field and human-review filters with pagination and one-case-at-a-time navigation. Unreviewed, approved-value, unresolved, rejected-proposal and stale states remain distinct.
 - **Reported-value comparisons** separate source support, missing information and uncertain interpretations. More reports do not automatically make a value correct.
-- **Human review** supports documented value selection, permitted manual replacements and unresolved outcomes, with versioned history and protection for unfinished drafts.
+- **Human review** supports documented value selection, permitted manual replacements and unresolved outcomes, with versioned history and protection for unfinished drafts. Mobile users can open the same review form before scrolling through evidence or AI content.
 - **Frozen exports** produce a reviewed CSV, exceptions CSV and provenance JSON tied to an exact decision snapshot. Unapproved fields remain empty.
 - **Optional AI assistance** offers evidence-bounded candidate suggestions or abstention through an explicit request, with validated references and no automatic approval.
+- **Recovery safeguards** retain uncertain AI, review and export requests for explicit exact-request retries. A rejected retry does not erase the unresolved outcome of an earlier attempt.
 
-## Inside the application
+## Application screenshots
+
+The production Atmospheric Navy frontend, captured with synthetic demonstration records. Review states below are fixture examples, not claims of verified flight times or model accuracy.
+
+### Home
+
+<img src="docs/screenshots/home-desktop.png" alt="Reconcile Workbench Home with the production source-comparison illustration" width="960" />
+
+Compare source reports; human review remains explicit.
 
 ### Dataset Overview
 
-![Flights dataset overview](docs/screenshots/product/dataset-overview.png)
+<img src="docs/screenshots/overview-desktop.png" alt="Dataset overview showing flights, source records and overlapping system findings" width="960" />
 
-### Cases Table
+Findings summarize evidence, not review progress.
 
-![Filtered cases table](docs/screenshots/product/cases-table.png)
+### Cases
 
-### Focused Investigation
+<img src="docs/screenshots/cases-desktop.png" alt="Cases table with separate finding and human-review statuses and filters" width="960" />
 
-![Focused case and reported values](docs/screenshots/product/focused-case.png)
+Filter by finding, time field and recorded review state.
 
-### Source Evidence
+### Investigation
 
-![Original source reports and interpreted values](docs/screenshots/product/source-evidence.png)
+<img src="docs/screenshots/investigation-desktop.png" alt="Focused Investigation comparing reported times alongside optional AI Assessment and Human Review" width="960" />
 
-The source panel preserves original claims alongside their interpretations. On desktop it supports scrolling and resizing; mobile uses compact records with expandable details.
+Inspect supporting reports and record a decision without requesting AI.
 
-### Human Review Dialog
-
-![Review dialog with reported values](docs/screenshots/product/human-review-dialog.png)
-
-The workflow screenshots use existing dirty Flights observations and document the application at capture time. The review dialog shows an unsubmitted form, not a persisted approval. AI and review states reflect those captures, not a demonstration of model accuracy.
-
-<details>
-<summary>Mobile investigation</summary>
-
-<img src="docs/screenshots/product/mobile-investigation.png" alt="Mobile focused investigation" width="390" />
-
-</details>
+[More desktop and mobile screenshots, capture provenance and reproduction](docs/screenshots/README.md).
 
 ## Architecture
 
@@ -96,7 +92,7 @@ The research sample comes from [BigDaMa/raha](https://github.com/BigDaMa/raha), 
 
 Dirty observations are operational evidence. The clean benchmark reference is withheld from investigation and AI, and is used only by separate offline tooling after results are frozen. Source agreement and reference consistency do not independently verify historical flight times.
 
-Benchmark source files stay outside Git and are not mounted into application containers. Underlying dataset redistribution rights remain unresolved despite the upstream project's license notice. See [research provenance, use restrictions and evaluation methodology](docs/AI_AND_EVALUATION.md#dataset-provenance); existing screenshots are limited documentation views, not dataset redistribution clearance.
+Benchmark source files stay outside Git and are not mounted into application containers. Underlying dataset redistribution rights remain unresolved despite the upstream project's license notice. See [research provenance, use restrictions and evaluation methodology](docs/AI_AND_EVALUATION.md#dataset-provenance); older screenshots under `docs/screenshots/product/` are historical documentation views, not dataset redistribution clearance. The current README showcase uses synthetic records instead.
 
 ## Run locally with Docker
 
@@ -146,7 +142,7 @@ Selected source text is sent to the configured provider. Keep credentials out of
 
 ## Validation
 
-Local verification on 2026-11-19 passed **295 backend tests on Python 3.10 and 3.11**, plus **24 benchmark/evaluation tests on each version**. The 2026-11-17 frontend checkpoint recorded **191 tests**, a production build and **46 isolated browser checks**. [GitHub Actions run #59](https://github.com/iayushmahajan/File-Intake-Data-Quality-Platform/actions/runs/44578552147) passed for merged `main`; CI covers backend tests, frontend tests/build and disposable async integration.
+For this publishing checkpoint (2026-12-02), local verification passed **308 backend tests** (one PostgreSQL-only skip), **262 frontend tests**, **24 offline evaluation-tool tests**, the production build and all **seven mocked browser check groups**. Details are recorded in [Validation](docs/VALIDATION.md); the complete test guide is [Testing](docs/TESTING.md). Hosted CI results for this checkpoint and the full async Docker restart/worker-kill verifier have not been verified by this publishing pass.
 
 After installing the development dependencies described in the guide, run from the repository root:
 
@@ -155,9 +151,10 @@ backend/.venv/bin/python -m pytest -p no:cacheprovider backend/tests -q
 python3 -B -m unittest discover -s scripts -p 'test_flights_*.py' -q
 pnpm --dir frontend test
 pnpm --dir frontend build
+PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/path/to/existing/chromium pnpm --dir frontend test:browser --full
 ```
 
-Backend tests use temporary databases/storage and mocked or disabled AI. The frontend browser harness uses synthetic APIs; those checks are separate from the real-data screenshots. A persisted SQLite workflow also verified review history, unchanged observations and frozen artifact hashes. See [validation evidence and remaining gates](docs/VALIDATION.md). Passing these checks does not establish production readiness or real-model accuracy.
+Backend tests use temporary databases/storage and mocked or disabled AI. Browser checks and the current showcase use synthetic API fixtures; they do not prove persistence. Separate persisted browser journeys cover actual ingestion, review/history and frozen downloads, and selected PostgreSQL checks exist; neither infrastructure suite was rerun for this publishing pass. See [validation evidence and remaining gates](docs/VALIDATION.md). Passing tests does not establish production readiness or real-model usefulness.
 
 ## Documentation
 
@@ -166,13 +163,17 @@ Backend tests use temporary databases/storage and mocked or disabled AI. The fro
 - [Reconciliation](docs/RECONCILIATION.md): Flights intake, normalization, evidence, review history and frozen exports.
 - [AI and Evaluation](docs/AI_AND_EVALUATION.md): provider boundaries, research provenance, offline metrics and limitations.
 - [Validation](docs/VALIDATION.md): dated results, persisted-workflow evidence and outstanding verification gates.
+- [Testing](docs/TESTING.md): feature-oriented test groups, execution commands and infrastructure boundaries.
+- [Human Review and Cases](docs/HUMAN_REVIEW_AND_CASES.md): mobile access, review-state semantics and regression coverage.
 
 ## Known limitations
 
 The input contract is Flights-specific, and flight identifiers do not establish service dates or timezones. Review records documented judgment, not independently verified historical truth. Dataset-wide flight search and aggregate review progress are not supplied by the current case-list API.
 
-This is a local single-operator portfolio application, not a proven production deployment. Authentication/RBAC and public-deployment hardening are not implemented. PostgreSQL concurrency, current Flights interruption/recovery, coordinated backup/restore and a browser-level persisted review-to-export journey still need controlled validation. Physical-device and Safari/iOS coverage is limited.
+This is a local single-operator portfolio application, not a proven production deployment. Authentication/RBAC and public-deployment hardening are not implemented. Selected PostgreSQL reliability scenarios and a persisted browser review-to-export journey have test coverage, but broad PostgreSQL equivalence, the full async interruption/recovery verifier and coordinated backup/restore remain verification limits. Physical-device and Safari/iOS coverage is limited.
 
 ## Future development
 
-Next steps include controlled AI-provider evaluation against the deterministic baseline and an isolated browser review-to-export validation. Broader reconciliation contracts are a future direction, requiring their own evidence and validation rules rather than assuming the Flights workflow supports arbitrary datasets.
+Next steps include controlled AI-provider evaluation against the deterministic baseline and broader real-device and infrastructure verification. Broader reconciliation contracts are a future direction, requiring their own evidence and validation rules rather than assuming the Flights workflow supports arbitrary datasets.
+
+Alternative Home illustrations and glass-material experiments remain unpublished design work, not the current production interface. Liquid Glass React is not installed. Environmental-compliance research is a separate future direction; no environmental-compliance workflow or legal compliance capability is implemented or claimed.
