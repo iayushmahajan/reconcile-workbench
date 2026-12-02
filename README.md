@@ -99,8 +99,8 @@ Benchmark source files stay outside Git and are not mounted into application con
 Requires Docker Engine/Desktop with Compose v2 and context `default`, Python 3 for local settings, Node.js 22 and pnpm 10.32.1 for the host frontend. For a new checkout:
 
 ```bash
-git clone https://github.com/iayushmahajan/File-Intake-Data-Quality-Platform.git
-cd File-Intake-Data-Quality-Platform
+git clone https://github.com/iayushmahajan/reconcile-workbench.git
+cd reconcile-workbench
 pnpm --dir frontend install --frozen-lockfile
 bash scripts/reconcile.sh init
 bash scripts/reconcile.sh config
