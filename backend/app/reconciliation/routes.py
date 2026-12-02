@@ -4,18 +4,23 @@ from dataclasses import dataclass
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from sqlalchemy import and_, func
 from sqlalchemy.exc import SQLAlchemyError
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from app.core.db import get_session
 from app.reconciliation.evidence import (
     Baseline, EvidenceFlags, FieldEvidence, StatusCounts, ClaimLimitError, investigate_field, investigation_id,
 )
 from app.reconciliation.grouping import GroupedFlights, TIME_FIELDS, TimeField
-from app.reconciliation.observations import ObservationLimitError, load_grouped_flights
+from app.reconciliation.observations import MAX_GROUPING_OBSERVATIONS, ObservationLimitError, load_grouped_flights
 from app.reconciliation.readiness import flight_limit_message, observation_limit_message
+from app.models.processing_job import FlightReviewDecision
+from app.reconciliation.review import effective_review
 
 router = APIRouter(prefix="/api/v1/flights/jobs", tags=["flight discrepancies"])
+ReviewStatus = Literal["unreviewed", "approved", "unresolved", "rejected", "stale"]
+ReviewFilter = Literal["all", "unreviewed", "approved", "unresolved", "rejected", "stale"]
 DiscrepancyKind = Literal["attention", "conflict", "uncertain", "missing", "all"]
 
 
@@ -35,6 +40,7 @@ class DiscrepancySummary:
     evidence_digest: str
     detection_policy: str
     normalization_policy: str
+    review_status: ReviewStatus
 
 
 @dataclass(frozen=True)
@@ -92,6 +98,32 @@ def _matches(evidence: FieldEvidence, kind: DiscrepancyKind) -> bool:
     return evidence.requires_attention
 
 
+def _review_statuses(session: Session, job_id: int, fields: list[FieldEvidence]) -> dict[str, ReviewStatus]:
+    if not fields:
+        return {}
+    # The export snapshot uses the same latest-revision vector and effective-review rules.
+    # One statement, bounded by the maximum number of fields in a supported snapshot.
+    bound = MAX_GROUPING_OBSERVATIONS * len(TIME_FIELDS)
+    maxima = select(FlightReviewDecision.discrepancy_id.label("scope"),
+                    func.max(FlightReviewDecision.revision).label("revision")).where(
+        FlightReviewDecision.job_id == job_id).group_by(FlightReviewDecision.discrepancy_id).subquery()
+    try:
+        events = session.exec(select(FlightReviewDecision).join(maxima, and_(
+            FlightReviewDecision.discrepancy_id == maxima.c.scope,
+            FlightReviewDecision.revision == maxima.c.revision,
+        )).where(FlightReviewDecision.job_id == job_id).limit(bound + 1)).all()
+    except SQLAlchemyError as error:
+        raise HTTPException(503, "Flights review storage is unavailable.") from error
+    if len(events) > bound:
+        raise HTTPException(409, "Stored review state exceeds the supported snapshot limit.")
+    indexed = {event.discrepancy_id: event for event in events}
+    result = {}
+    for item in fields:
+        status, _ = effective_review(item, indexed.get(item.discrepancy_id))
+        result[item.discrepancy_id] = "approved" if status in ("accepted", "overridden") else status
+    return result
+
+
 @router.get("/{job_id}/discrepancies", response_model=DiscrepancyPage)
 def list_discrepancies(
     job_id: int,
@@ -99,10 +131,14 @@ def list_discrepancies(
     page_size: int = Query(25, ge=1, le=100),
     kind: DiscrepancyKind = "attention",
     field: TimeField | None = None,
+    review_status: ReviewFilter = "all",
     session: Session = Depends(get_session),
 ):
     grouped, fields = _read_fields(session, job_id, field=field)
-    selected = [item for item in fields if (field is None or item.field == field) and _matches(item, kind)]
+    matching = [item for item in fields if _matches(item, kind)]
+    statuses = _review_statuses(session, job_id, matching)
+    selected = [item for item in matching if
+                review_status == "all" or statuses[item.discrepancy_id] == review_status]
     summaries = tuple(DiscrepancySummary(
         discrepancy_id=item.discrepancy_id, flight=item.flight, field=item.field,
         observation_count=item.observation_count, usable_source_count=item.usable_source_count,
@@ -110,6 +146,7 @@ def list_discrepancies(
         baseline=item.baseline, requires_attention=item.requires_attention,
         summary=item.summary, evidence_digest=item.evidence_digest,
         detection_policy=item.detection_policy, normalization_policy=item.normalization_policy,
+        review_status=statuses[item.discrepancy_id],
     ) for item in selected[(page - 1) * page_size:page * page_size])
     return DiscrepancyPage(job_id, summaries, len(selected), page, page_size,
                            len(grouped.ungroupable), f"/api/v1/flights/jobs/{job_id}/observations")

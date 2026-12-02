@@ -3,7 +3,7 @@ import { Link, useBlocker, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { type FlightsJob, validJobId, canReconcile, readinessMessage } from "../datasets/flights";
-import { type Kind, type QueuePage, base, fields, message, request, investigateView, investigateSearch } from "./contracts";
+import { type Kind, type QueuePage, type ReviewFilter, reviewStatuses, base, fields, message, request, investigateView, investigateSearch } from "./contracts";
 import { CaseDetail } from "./CaseDetail";
 import { CaseNavigation, casePagePath, loadCasePage } from "./CaseNavigation";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../components/ui/dialog";
@@ -20,6 +20,8 @@ function DatasetWorkspace({ job, search, onDraftChange, navigationBlocked }: {jo
   const rawKind = params.get("kind") ?? "attention";
   const kind: Kind = ["attention", "conflict", "uncertain", "missing", "all"].includes(rawKind) ? rawKind as Kind : "attention";
   const field = fields.includes(params.get("field") as typeof fields[number]) ? params.get("field")! : "";
+  const reviewStatus: ReviewFilter = reviewStatuses.find(value => value === params.get("review_status")) ?? "all";
+  const inTable = !selected;
   const rawPage = params.get("page") ?? "1";
   const page = /^\d+$/.test(rawPage) && Number.isSafeInteger(Number(rawPage)) && Number(rawPage) >= 1 && Number(rawPage) <= 2147483647 ? Number(rawPage) : 1;
   const [status, setStatus] = useState<FlightsJob | null>(null);
@@ -48,15 +50,15 @@ function DatasetWorkspace({ job, search, onDraftChange, navigationBlocked }: {jo
   useEffect(() => {
     if (!canReconcile(status) || overview) return;
     const controller = new AbortController(); setQueueLoading(true); setQueueError(""); setQueue(null);
-    const path = casePagePath(job, kind, field, page);
+    const path = casePagePath(job, kind, field, page, reviewStatus);
     const cached = prefetched.current?.path === path ? prefetched.current.data : null;
     prefetched.current = null;
-    (cached ? Promise.resolve(cached) : loadCasePage(job, kind, field, page, controller.signal)).then(value => {
+    (cached ? Promise.resolve(cached) : loadCasePage(job, kind, field, page, controller.signal, reviewStatus)).then(value => {
       if (controller.signal.aborted) return;
       setQueue(value);
     }).catch(error => { if (!controller.signal.aborted) setQueueError(message(error)); }).finally(() => { if (!controller.signal.aborted) setQueueLoading(false); });
     return () => controller.abort();
-  }, [job, status?.status, status?.reconciliation_readiness?.status, kind, field, page, queueRefresh, overview]);
+  }, [job, status?.status, status?.reconciliation_readiness?.status, kind, field, page, queueRefresh, overview, reviewStatus, inTable]);
   if (jobError) return <div className="working-surface mt-8 surface-section" role="alert"><p className="notice-error">{jobError}</p><Button variant="outline" className="mt-4" onClick={() => setJobRefresh(v => v + 1)}>Retry dataset status</Button></div>;
   if (!status) return <p role="status" className="working-surface mt-8 surface-section">Loading authoritative Flights job status…</p>;
   if (status.status !== "completed") return <div className="working-surface mt-8 surface-section"><Badge variant={status.status === "failed" ? "error" : "default"}>{status.status}</Badge><h2 className="mt-4 text-xl font-semibold">{status.status === "failed" ? "This import failed." : "The dataset is not ready for investigation."}</h2><p className="mt-3 text-sm">{status.error_message ?? "Only completed Flights observations can be investigated. No discrepancy queue has been inferred."}</p><p className="mt-3 break-words text-sm">{status.filename_original}</p><div className="mt-4 flex flex-wrap items-center gap-4"><Button variant="outline" onClick={() => setJobRefresh(v => v + 1)}>Check dataset status</Button><Link className="text-sm underline" to={`/datasets?dataset=${job}`}>View dataset</Link></div></div>;
@@ -67,11 +69,11 @@ function DatasetWorkspace({ job, search, onDraftChange, navigationBlocked }: {jo
     <Link to={`/datasets?dataset=${job}&view=records`} state={{investigateReturn: search}}>All source records</Link>
   </nav>;
   if (overview) return <>{navigation}<DatasetOverview job={status} search={search} /></>;
-  if (!selected) return <>{navigation}<CaseTable job={job} filename={status.filename_original} search={search} data={queue} loading={queueLoading || (!queue && !queueError)} error={queueError} kind={kind} field={field} page={page} update={update} retry={() => setQueueRefresh(v => v + 1)} /></>;
+  if (!selected) return <>{navigation}<CaseTable job={job} filename={status.filename_original} search={search} data={queue} loading={queueLoading || (!queue && !queueError)} error={queueError} kind={kind} field={field} page={page} reviewStatus={reviewStatus} update={update} retry={() => setQueueRefresh(v => v + 1)} /></>;
   return <>{navigation}<div className="working-surface focused-case mt-6">
     {selected.length <= 80 ? <CaseDetail key={`${job}:${selected}`} job={job} id={selected} onDraftChange={onDraftChange} navigationBlocked={navigationBlocked}
-      navigation={<CaseNavigation job={job} id={selected} data={queue} loading={queueLoading} error={queueError} kind={kind} field={field} page={page} search={search}
-        remember={data => { prefetched.current = {path: casePagePath(job, kind, field, data.page), data}; }} retry={() => setQueueRefresh(v => v + 1)} />} /> : <p role="alert" className="surface-section">Invalid case identifier. Return to Cases to select a field.</p>}
+      navigation={<CaseNavigation job={job} id={selected} data={queue} loading={queueLoading} error={queueError} kind={kind} field={field} page={page} search={search} reviewStatus={reviewStatus}
+        remember={data => { prefetched.current = {path: casePagePath(job, kind, field, data.page, reviewStatus), data}; }} retry={() => setQueueRefresh(v => v + 1)} />} /> : <p role="alert" className="surface-section">Invalid case identifier. Return to Cases to select a field.</p>}
   </div></>;
 
 }
@@ -108,7 +110,7 @@ export function InvestigatePage() {
       </section>
       <section className="investigate-workflow" aria-labelledby="workflow-title"><h2 id="workflow-title" className="sr-only">Investigation workflow</h2><ol>
         <li><span className="workflow-step workflow-system" aria-hidden="true">01</span><div><h3>System findings</h3><p>Detected differences and supported values.</p></div></li>
-        <li><span className="workflow-step workflow-ai" aria-hidden="true">02</span><div><h3>AI assessment</h3><p>An explicit request for evidence-bounded suggestions or abstention.</p></div></li>
+        <li><span className="workflow-step workflow-ai" aria-hidden="true">02</span><div><h3>AI assessment</h3><p>Optional suggestions or abstention, requested explicitly.</p></div></li>
         <li><span className="workflow-step workflow-human" aria-hidden="true">03</span><div><h3>Human review</h3><p>A documented decision—or an unresolved outcome.</p></div></li>
       </ol><p className="workflow-note">Human review remains available without an AI assessment.</p></section>
     </div> : <DatasetWorkspace key={id} job={id} search={location.search} onDraftChange={onDraftChange} navigationBlocked={blocker.state !== "unblocked"} />}

@@ -2,6 +2,7 @@
 .focused-pastel.workspace-container { width: 100%; max-width: none; padding: 20px var(--rw-gutter) 28px; margin-inline: 0; font-size: var(--rw-type-body); }
 .focused-pastel .focused-case { margin-top: 12px; background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
 .focused-pastel .surface-section { padding: 16px 24px; }
+.case-review-shortcut { display: none; }
 .focused-pastel .case-toolbar { padding: 4px 0 12px; border: 0; }
 .focused-pastel .case-navigation { max-width: none; }
 .focused-pastel .case-header { padding: 4px 0 20px; border: 0; }
@@ -48,6 +49,7 @@
   .focused-pastel .reported-values:has(> .reported-value:nth-child(2):last-child)::before { content: ""; position: absolute; left: 25%; right: 25%; top: -12px; height: 12px; border: 1px solid rgb(166 189 228 / .4); border-bottom: 0; border-radius: 8px 8px 0 0; pointer-events: none; }
 }
 @media (max-width: 1023px) {
+  .case-review-shortcut { display: block; margin-bottom: 20px; }
   .focused-pastel .case-workspace-grid { grid-template-columns: minmax(0, 1fr); }
   .focused-pastel .case-system, .focused-pastel .case-ai, .focused-pastel .case-human { grid-column: 1; grid-row: auto; }
 }

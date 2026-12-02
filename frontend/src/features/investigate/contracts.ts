@@ -6,6 +6,10 @@ export const fieldLabels: Record<Field, string> = {
   sched_dep_time: "Scheduled departure time", act_dep_time: "Actual departure time",
   sched_arr_time: "Scheduled arrival time", act_arr_time: "Actual arrival time",
 };
+export const reviewStatuses = ["unreviewed", "approved", "unresolved", "rejected", "stale"] as const;
+export type ReviewStatus = typeof reviewStatuses[number];
+export type ReviewFilter = "all" | ReviewStatus;
+export const reviewLabels: Record<ReviewStatus, string> = {unreviewed: "Unreviewed", approved: "Approved value", unresolved: "Left unresolved", rejected: "Proposal rejected", stale: "Review out of date"};
 export type Kind = "attention" | "conflict" | "uncertain" | "missing" | "all";
 export type ParseStatus = "parsed" | "missing" | "placeholder" | "ambiguous" | "unsupported";
 export interface Normalization { raw: string; status: ParseStatus; canonical_clock: string | null; precision: "minute" | "second" | null; qualifiers: string[]; reason: string | null; policy_version: string }
@@ -18,8 +22,8 @@ export interface Candidate {
 }
 export interface Flags { confirmed_conflict: boolean; has_missing: boolean; has_placeholders: boolean; has_ambiguous: boolean; has_unsupported: boolean; formatting_variation: boolean; incomparable_supported_values: boolean; unusable_source_identity: boolean; internal_source_conflict: boolean; insufficient_support: boolean }
 export interface Baseline { status: "proposal" | "abstain"; candidate_id: string | null; abstention_reasons: string[]; policy_version: string; authoritative: false }
-export interface Summary { discrepancy_id: string; flight: string; field: Field; observation_count: number; usable_source_count: number; candidate_count: number; counts: Record<ParseStatus, number>; flags: Flags; baseline: Baseline; requires_attention: boolean; summary: string; evidence_digest: string; detection_policy: string; normalization_policy: string }
-export interface Evidence extends Omit<Summary, "candidate_count"> { job_id: number; claims: Claim[]; candidates: Candidate[]; candidate_state: "supported_candidates" | "no_supported_candidate"; internally_inconsistent_source_ids: string[] }
+export interface Summary { review_status?: ReviewStatus; discrepancy_id: string; flight: string; field: Field; observation_count: number; usable_source_count: number; candidate_count: number; counts: Record<ParseStatus, number>; flags: Flags; baseline: Baseline; requires_attention: boolean; summary: string; evidence_digest: string; detection_policy: string; normalization_policy: string }
+export interface Evidence extends Omit<Summary, "candidate_count" | "review_status"> { job_id: number; claims: Claim[]; candidates: Candidate[]; candidate_state: "supported_candidates" | "no_supported_candidate"; internally_inconsistent_source_ids: string[] }
 export interface QueuePage { job_id: number; discrepancies: Summary[]; total: number; page: number; page_size: number; ungroupable_observation_count: number; raw_observations_url: string }
 export type AIStatus = "not_requested" | "running" | "proposed" | "abstained" | "unavailable" | "invalid_response" | "failed" | "stale" | "ineligible";
 export interface Recommendation { recommendation: "propose" | "abstain"; candidate_id: string | null; supporting_claim_ids: string[]; contradicting_claim_ids: string[]; explanation: string; uncertainty: string }
@@ -68,7 +72,7 @@ export function investigateView(search: string): InvestigateView {
   const view = query.get("view");
   if (view === "table" || view === "case") return "table";
   if (view !== null) return "overview";
-  return ["kind", "field", "page"].some(key => query.has(key)) ? "table" : "overview";
+  return ["kind", "field", "page", "review_status"].some(key => query.has(key)) ? "table" : "overview";
 }
 export function investigateSearch(search: string, view: InvestigateView, values: Record<string, string | null> = {}) {
   const query = new URLSearchParams(search);

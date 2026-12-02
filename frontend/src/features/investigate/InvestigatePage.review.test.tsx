@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { type Decision, type ReviewRequest } from "./contracts";
-import {record, scenario, evidence, path, proposal, json, mount, postCalls, closeDetails, openControls, openReviewDetails, openSources, ready, reviewer, rationale} from "./test-support";
+import {record, scenario, evidence, summary, path, proposal, json, mount, postCalls, closeDetails, openControls, openReviewDetails, openSources, ready, reviewer, rationale} from "./test-support";
 
 it.each(["candidate", "manual"])("submits a %s override with provenance and re-review revision", async origin => {
   scenario.current = {...scenario.current, revision: 2, state: "unresolved"}; scenario.ai = {status: "abstained", investigation: proposal("abstained")}; mount(); await ready();
@@ -126,7 +126,13 @@ it.each([503, 403, 409, 422])("retains a committed review's request after a lost
     if (calls === 2) return json({detail: "Synthetic retry could not confirm the committed review."}, status);
     return json(receipt);
   };
-  mount(); await ready(); reviewer();
+  mount();
+  if (status === 403) {
+    const early = await screen.findByRole("button", {name: "Review this case"});
+    await waitFor(() => expect(early).toBeEnabled()); fireEvent.click(early);
+    await waitFor(() => expect(screen.getByRole("button", {name: "Save review"})).toBeEnabled());
+  } else await ready();
+  reviewer();
   fireEvent.click(screen.getByRole("button", {name: "Save review"}));
   await screen.findByText(/outcome is uncertain/);
   fireEvent.click(screen.getByRole("button", {name: "Retry exact review request"}));
@@ -140,4 +146,26 @@ it.each([503, 403, 409, 422])("retains a committed review's request after a lost
   await screen.findByText(/Review saved/);
   expect(scenario.events).toHaveLength(1);
   expect(new Set(postCalls("/review").map(([, options]) => options!.body)).size).toBe(1);
+});
+
+it("opens the same review form from the early action without AI and preserves its draft", async () => {
+ scenario.ai={status:"unavailable",investigation:proposal("unavailable")};mount();
+ const early=await screen.findByRole("button",{name:"Review this case"});
+ await waitFor(()=>expect(early).toBeEnabled());fireEvent.click(early);
+ await waitFor(()=>expect(screen.getByRole("button",{name:"Save review"})).toBeEnabled());
+ fireEvent.change(screen.getByLabelText("Reviewer name or label"),{target:{value:"Mobile reviewer"}});
+ closeDetails();fireEvent.click(early);
+ expect(screen.getAllByRole("dialog")).toHaveLength(1);
+ expect(screen.getByLabelText("Reviewer name or label")).toHaveValue("Mobile reviewer");
+ fireEvent.click(screen.getByRole("button",{name:"Save review"}));await screen.findByText(/Review saved/);
+ expect(scenario.events).toHaveLength(1);expect(scenario.events[0].action).toBe("unresolved");
+ expect(postCalls("/investigations")).toHaveLength(0);
+});
+
+it("refreshes persisted Cases progress after returning from a recorded decision", async () => {
+ scenario.custom=(url,options)=>url.pathname.endsWith("/discrepancies")&&options?.method!=="POST"?json({job_id:7,total:1,page:1,page_size:15,discrepancies:[{...summary,review_status:scenario.current.state==="unresolved"?"unresolved":"unreviewed"}],ungroupable_observation_count:0}):null;
+ mount();await ready();reviewer();fireEvent.click(screen.getByRole("button",{name:"Save review"}));await screen.findByText(/Review saved/);closeDetails();
+ fireEvent.click(screen.getByRole("link",{name:"Back to cases"}));
+ const table=await screen.findByRole("table",{name:"Cases"});await within(table).findByText("Left unresolved");
+ expect(postCalls("/review")).toHaveLength(1);
 });

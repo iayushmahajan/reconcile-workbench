@@ -93,7 +93,7 @@ export function DatasetOverview({job, search}: {job: FlightsJob; search: string}
       </div>
     </section>
     <aside className="overview-aside" aria-label="Next steps">
-      <section className="overview-next-step" aria-labelledby="overview-next-title"><h3 id="overview-next-title">Start with a case</h3><p>Compare sources, request an AI assessment, then record your decision. Leave unresolved when evidence is insufficient.</p>
+      <section className="overview-next-step" aria-labelledby="overview-next-title"><h3 id="overview-next-title">Start with a case</h3><p>Compare sources and record your decision. AI assessment is optional. Leave unresolved when evidence is insufficient.</p>
         <Button asChild variant="accent"><Link to={{pathname: "/investigate", search: reviewing}}>{counts.attention?.total === 0 ? "Explore cases" : "Review cases"}</Link></Button>
       </section>
       <Link className="overview-history-link" to={`/history?dataset=${job.id}`}><strong>Review history</strong><span>Recorded decisions and frozen exports <span aria-hidden="true">→</span></span></Link>

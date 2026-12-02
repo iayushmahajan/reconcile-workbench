@@ -100,6 +100,7 @@ The older `scripts/verify_async_stack.py` separately exercises dispatcher/broker
 | Actual 250-claim/5,000-observation boundaries | `intake/test_flights_processing_bounds.py`; two persisted Flights browser boundary cases |
 | Evidence inspection, source paging and URL state | `reconciliation/test_flights_discrepancy_api.py`, `EvidenceView.test.tsx`, `CaseTable.test.tsx`, navigation tests and mocked browser checks |
 | AI eligibility, payload limits, fabricated citations and capacity | `reconciliation/test_flight_investigations.py`, AI frontend tests; provider is mocked |
+| Cases persisted review states, combined filters and bounded reads | `reconciliation/test_case_review_progress.py`, `CaseTable.test.tsx`; progress refresh in `InvestigatePage.review.test.tsx` |
 | Explicit human decisions, revisions and retained drafts | `reconciliation/test_flight_review_exports.py`, review frontend tests, `ReviewPanel.test.tsx`, persisted Flights journey |
 | Lost acknowledgement, failed retry and deduplication | `reconciliation/test_flights_uncertain_commits.py`, AI/review retry regressions, `ExportPanel.test.tsx`, built-browser export recovery |
 | Frozen export bytes, provenance and corruption rejection | `reconciliation/test_flight_review_exports.py`, `ExportPanel.test.tsx`, persisted Flights journey (download hashes unchanged after later review) |

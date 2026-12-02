@@ -7,7 +7,7 @@
 .cases-browse .cases-heading { padding: 16px 24px 12px; }
 .cases-browse .cases-heading h2 { font-size: 20px; line-height: 1.4; font-weight: 500; letter-spacing: -.02em; }
 .cases-browse .cases-heading p { margin-top: 4px; overflow-wrap: anywhere; }
-.cases-browse .cases-filters { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 320px); gap: 16px; padding: 0 24px 16px; }
+.cases-browse .cases-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 280px)); gap: 16px; padding: 0 24px 16px; }
 .cases-browse .cases-panel .cases-filters { border-top: 0; }
 .cases-browse .cases-filters .field { margin-top: 6px; min-height: 44px; }
 .cases-browse button { font-weight: 500; min-height: 44px; }
@@ -16,10 +16,11 @@
 .cases-browse .cases-table-container { padding-inline: 24px; }
 .cases-browse .cases-table { table-layout: fixed; font-size: var(--rw-type-body); font-variant-numeric: tabular-nums; }
 .cases-browse .cases-table th { font-size: var(--rw-type-meta); padding: 12px 10px; background: linear-gradient(rgb(74 95 148 / .12), transparent), #242e4b; border-bottom: 1px solid rgb(var(--rw-edge) / .22); }
-.cases-browse .cases-table th:first-child { width: 22%; }
-.cases-browse .cases-table th:nth-child(2) { width: 20%; }
+.cases-browse .cases-table th:first-child { width: 18%; }
+.cases-browse .cases-table th:nth-child(2) { width: 18%; }
 .cases-browse .cases-table th:nth-child(3) { width: auto; }
 .cases-browse .cases-table th:nth-child(4) { width: 16%; }
+.cases-browse .cases-table th:nth-child(5) { width: 12%; }
 .cases-browse .cases-table th:last-child { width: 112px; }
 .cases-browse .cases-table td { border-color: rgb(var(--rw-edge) / .14); padding: 8px 10px; overflow-wrap: anywhere; }
 .cases-browse .cases-table td:first-child { padding-left: 10px; }
@@ -62,7 +63,8 @@
   .cases-browse .case-flight { grid-column: 1; grid-row: 1; align-self: center; }
   .cases-browse .case-field { grid-column: 1 / -1; grid-row: 2; font-size: var(--rw-type-control); }
   .cases-browse .case-finding { grid-column: 1 / -1; grid-row: 3; }
-  .cases-browse .case-reports { grid-column: 1 / -1; grid-row: 4; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; color: rgb(var(--rw-muted)); font-size: 14px; }
+  .cases-browse .case-reports { grid-column: 1 / -1; grid-row: 5; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; color: rgb(var(--rw-muted)); font-size: 14px; }
+  .cases-browse .case-review { grid-column: 1 / -1; grid-row: 4; }
   .cases-browse .case-reports > span { margin-top: 0; }
   .cases-browse .case-open { grid-column: 2; grid-row: 1; }
   .investigate-start { gap: 28px; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }

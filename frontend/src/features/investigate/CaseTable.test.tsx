@@ -74,3 +74,34 @@ it("rejects duplicate row identities rather than rendering misleading rows",asyn
  custom=url=>url.pathname.endsWith("/discrepancies")?json({...page(url),discrepancies:[cases[0],cases[0]]}):null;
  mount();expect(await screen.findByRole("alert")).toHaveTextContent("Unexpected discrepancy page");expect(screen.queryByRole("table",{name:"Cases"})).not.toBeInTheDocument();
 });
+
+it("shows persisted progress independently of finding flags and never treats missing status as unreviewed", async () => {
+ custom=url=>url.pathname.endsWith("/discrepancies")?json({...page(url),discrepancies:[...cases.map((row,index)=>({...row,review_status:(["approved","unresolved","stale","unreviewed"] as const)[index]})),{...cases[3],discrepancy_id:"legacy-status-unavailable"}]}):null;
+ mount();const table=await screen.findByRole("table",{name:"Cases"});
+ for(const label of ["Approved value","Left unresolved","Review out of date","Unreviewed"])expect(within(table).getByText(label)).toBeInTheDocument();
+ expect(within(table).getByText("Unreviewed").closest("tr")).toHaveTextContent("No detected issue");
+ expect(within(table).getByText("Review unavailable")).toBeInTheDocument();
+ expect(vi.mocked(fetch).mock.calls).toHaveLength(2);
+});
+it("keeps review filters through pagination and case links while resetting the page on filter change", async () => {
+ custom=url=>{
+  if(!url.pathname.endsWith("/discrepancies"))return null;
+  if(url.searchParams.get("review_status")!=="approved")return json(page(url));
+  const pageNumber=Number(url.searchParams.get("page"));
+  const selected=Array.from({length:16},(_,index)=>({...cases[0],discrepancy_id:`reviewed-${index}`,review_status:"approved"}));
+  return json({...page(url),total:16,discrepancies:selected.slice((pageNumber-1)*15,pageNumber*15)});
+ };
+ const router=mount("/investigate?dataset=7&view=table&kind=all&field=sched_dep_time&page=2&keep=yes");await screen.findByRole("table",{name:"Cases"});
+ fireEvent.change(screen.getByLabelText("Human review"),{target:{value:"approved"}});await screen.findByText("Page 1 · 16 matching cases");
+ expect(router.state.location.search).not.toContain("page=2");
+ fireEvent.click(screen.getByRole("button",{name:"Next cases"}));await screen.findByText("Page 2 · 16 matching cases");
+ const table=screen.getByRole("table",{name:"Cases"});const link=within(table).getByRole("link");
+ const query=new URL(link.getAttribute("href")!,"http://local").searchParams;
+ for(const [key,value] of Object.entries({review_status:"approved",page:"2",field:"sched_dep_time",kind:"all",keep:"yes"}))expect(query.get(key)).toBe(value);
+ expect(vi.mocked(fetch).mock.calls.some(([url])=>String(url).includes("review_status=approved"))).toBe(true);
+});
+it("rejects missing or mismatched review progress in a filtered response", async () => {
+ mount("/investigate?dataset=7&view=table&review_status=approved");
+ expect(await screen.findByRole("alert")).toHaveTextContent("Unexpected discrepancy page");
+ expect(screen.queryByRole("table",{name:"Cases"})).not.toBeInTheDocument();
+});

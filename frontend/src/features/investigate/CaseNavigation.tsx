@@ -1,24 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../../components/ui/button";
-import { type Kind, type QueuePage, base, fields, investigateSearch, message, request } from "./contracts";
+import { type Kind, type QueuePage, type ReviewFilter, reviewStatuses, base, fields, investigateSearch, message, request } from "./contracts";
 
-export function casePagePath(job: number, kind: Kind, field: string, page: number) {
-  return `${base(job)}/discrepancies?kind=${kind}&page=${page}&page_size=15${field ? `&field=${field}` : ""}`;
+export function casePagePath(job: number, kind: Kind, field: string, page: number, reviewStatus: ReviewFilter = "all") {
+  return `${base(job)}/discrepancies?kind=${kind}&page=${page}&page_size=15${field ? `&field=${field}` : ""}${reviewStatus !== "all" ? `&review_status=${reviewStatus}` : ""}`;
 }
-export async function loadCasePage(job: number, kind: Kind, field: string, page: number, signal: AbortSignal) {
-  const value = await request<QueuePage>(casePagePath(job, kind, field, page), signal);
+export async function loadCasePage(job: number, kind: Kind, field: string, page: number, signal: AbortSignal, reviewStatus: ReviewFilter = "all") {
+  const value = await request<QueuePage>(casePagePath(job, kind, field, page, reviewStatus), signal);
   if (value.job_id !== job || value.page !== page || value.page_size !== 15 || !Array.isArray(value.discrepancies) || value.discrepancies.length > 15 || !Number.isSafeInteger(value.total) || value.total < 0 ||
     new Set(value.discrepancies.map(item => item.discrepancy_id)).size !== value.discrepancies.length ||
-    value.discrepancies.some(item => !fields.includes(item.field) || typeof item.flight !== "string" || typeof item.discrepancy_id !== "string" || !item.discrepancy_id || item.discrepancy_id.length > 80 || !item.flags || !Number.isSafeInteger(item.observation_count) || item.observation_count < 0 || !Number.isSafeInteger(item.candidate_count) || item.candidate_count < 0)) {
+    value.discrepancies.some(item => (item.review_status !== undefined && !reviewStatuses.includes(item.review_status)) || (reviewStatus !== "all" && item.review_status !== reviewStatus) || !fields.includes(item.field) || typeof item.flight !== "string" || typeof item.discrepancy_id !== "string" || !item.discrepancy_id || item.discrepancy_id.length > 80 || !item.flags || !Number.isSafeInteger(item.observation_count) || item.observation_count < 0 || !Number.isSafeInteger(item.candidate_count) || item.candidate_count < 0)) {
     throw new Error("Unexpected discrepancy page. No complete queue was confirmed.");
   }
   return value;
 }
 
-export function CaseNavigation({job, id, data, loading, error, kind, field, page, search, remember, retry}: {
+export function CaseNavigation({job, id, data, loading, error, kind, field, page, search, remember, retry, reviewStatus = "all"}: {
   job: number; id: string; data: QueuePage | null; loading: boolean; error: string; kind: Kind; field: string; page: number; search: string;
-  remember: (data: QueuePage) => void; retry: () => void;
+  reviewStatus?: ReviewFilter; remember: (data: QueuePage) => void; retry: () => void;
 }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false); const [failure, setFailure] = useState("");
@@ -37,7 +37,7 @@ export function CaseNavigation({job, id, data, loading, error, kind, field, page
     setBusy(true); controller.current = new AbortController();
     try {
       const nextPage = page + direction;
-      const next = await loadCasePage(job, kind, field, nextPage, controller.current.signal);
+      const next = await loadCasePage(job, kind, field, nextPage, controller.current.signal, reviewStatus);
       if (controller.current.signal.aborted) return;
       if (next.total !== data.total || next.discrepancies.length !== Math.min(15, next.total - (nextPage - 1) * 15) || !next.discrepancies.length || next.discrepancies.some(item => data.discrepancies.some(current => current.discrepancy_id === item.discrepancy_id))) throw new Error("The case selection changed. Return to Cases and refresh before continuing.");
       const selected = next.discrepancies[direction === 1 ? 0 : next.discrepancies.length - 1];
